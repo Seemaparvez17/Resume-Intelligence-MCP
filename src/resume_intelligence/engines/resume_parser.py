@@ -130,7 +130,7 @@ def extract_pdf_text_from_bytes(pdf_bytes: bytes) -> str:
     except Exception as exc:
         raise ValueError(f"Could not read PDF: {exc}") from exc
 
-    text = "\\n".join(pages).strip()
+    text = "\n".join(pages).strip()
     if not text:
         raise ValueError(
             "No selectable text found. This PDF may be scanned and require OCR."
