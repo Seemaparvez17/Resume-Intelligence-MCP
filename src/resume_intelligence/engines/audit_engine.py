@@ -75,9 +75,11 @@ def generate_audit_report(
     company: str | None = None,
     warnings: list[str] | None = None,
     today: date | None = None,
+    matches: list[EvidenceMatch] | None = None,
 ) -> AuditReport:
-    """Generate a complete evidence-aware resume audit."""
-    matches = match_requirements(requirements, resume, today)
+    """Generate a complete evidence-aware resume audit, from given matches if there are any."""
+    if matches is None:
+        matches = match_requirements(requirements, resume, today)
     report_warnings = [*(warnings or []), *_profile_warnings(resume)]
 
     comparisons = []

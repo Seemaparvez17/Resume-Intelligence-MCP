@@ -75,7 +75,13 @@ Choose **Tomas Okafor** to show a different field. His tailored version is stron
 
 To show a PDF, choose "Use another resume…" and select `tests/fixtures/resumes/classic_two_page.pdf`, which is also invented. If someone offers a real resume, it stays on your computer and is not saved, but ask before putting it on a shared screen.
 
-### 6. Optional: the same tools over MCP
+### 6. Optional: a language model for unusual wording
+
+Set up a provider as described in the [README](../README.md#optional-language-model-review) before starting the page, and analyze **Tomas Okafor**. The results of the rules appear first. The model then finds evidence that the rules miss, such as the pytest checks for "Experience with automated testing", and quotes it from the resume. In tests with Gemini, the first results took under a second and the complete analysis 1 to 3 seconds. This needs an internet connection. If the provider fails, the results of the rules stay on the page.
+
+To show the page without it, clear "Review with ..." beside the button.
+
+### 7. Optional: the same tools over MCP
 
 The page calls the same MCP tools that any client can use. To show this in a terminal:
 
@@ -95,7 +101,7 @@ It would connect through MCP or by calling the Python package. Both need an agre
 
 ## Questions to expect
 
-**Is there an AI model behind this?** No. It uses fixed rules and a hand-written vocabulary. The same input gives the same result, no resume leaves the computer, and there is no cost per analysis. The price is that unusual wording can be missed.
+**Is there an AI model behind this?** Not by default. Fixed rules and a hand-written vocabulary give the same result every time, on this computer, at no cost per analysis. The price is that unusual wording can be missed. An [optional language model](../README.md#optional-language-model-review) can review what the rules leave open. The rules check each of its answers, and it can only cite text that is on the resume.
 
 **How accurate is it?** It has not been measured on a large labelled set of resumes. That would be a sensible first step in a pilot.
 
@@ -103,7 +109,7 @@ It would connect through MCP or by calling the Python package. Both need an agre
 
 **Is the confidence a chance of getting the job?** No. It is a fixed scale for the strength of the evidence, which is why the page does not show it.
 
-**What does it miss?** Tomas wrote pytest checks, but "Experience with automated testing" is reported as not shown, because the vocabulary does not connect the two. That is a real limitation.
+**What does it miss?** With the rules alone, Tomas wrote pytest checks but "Experience with automated testing" is reported as not shown, because the vocabulary does not connect the two. The optional language model finds it.
 
 ## Known limitations
 

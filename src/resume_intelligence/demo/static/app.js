@@ -32,6 +32,7 @@ const VERDICT = {
 const $ = (id) => document.getElementById(id);
 let samples = null;
 let showTailored = null; // Redraws the compared version when its tab is reopened.
+let reviewing = null; // Cancels a model review that no longer belongs to the page.
 let current = null; // The request behind the results on screen, so a comparison matches them.
 
 // All document text is added as text nodes, so a resume can never inject markup.
@@ -161,15 +162,18 @@ function sourceOf(trace) {
   return [STRENGTH[trace.strength], trace.source_title].filter(Boolean).join(": ");
 }
 
-function showRequirements(report) {
-  const panel = $("panel-match");
+function summaryOf(report) {
   const counts = report.summary.overall;
-  panel.replaceChildren(
+  return el("div", { id: "match-summary" },
     el("p", { className: "overview" }, report.summary.overview),
     el("ul", { className: "key" }, ...Object.entries(RESULT).map(([kind, label]) =>
       el("li", {}, tag(kind, label), " ", el("b", {}, String(counts[kind]))))),
-    ...report.warnings.map((warning) => el("p", { className: "note" }, warning)),
-  );
+    ...report.warnings.map((warning) => el("p", { className: "note" }, warning)));
+}
+
+function showRequirements(report) {
+  const panel = $("panel-match");
+  panel.replaceChildren(summaryOf(report));
   for (const [type, heading] of Object.entries(GROUPS)) {
     const matches = report.matches.filter((match) => match.requirement_type === type);
     if (!matches.length) continue;
@@ -196,7 +200,65 @@ function requirement(match) {
     detail.hidden = !open;
     showResume(current.text, open ? match.evidence_traces : []);
   });
-  return el("div", { className: "requirement" }, button, detail);
+  const row = el("div", { className: "requirement" }, button, detail);
+  row.dataset.id = match.requirement_id;
+  return row;
+}
+
+function updateRequirement(match) {
+  const old = [...document.querySelectorAll(".requirement")]
+    .find((row) => row.dataset.id === match.requirement_id);
+  const open = old.firstChild.getAttribute("aria-expanded") === "true";
+  const row = requirement(match);
+  old.replaceWith(row);
+  if (open) row.firstChild.click();
+}
+
+// Model review
+
+async function review(target, resumeText) {
+  const started = performance.now();
+  reviewing = new AbortController();
+  const { signal } = reviewing;
+  const label = samples.model.provider;
+  const response = await fetch("/api/review", {
+    method: "POST", signal, headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ resume_text: resumeText, ...target }),
+  });
+  if (!response.ok) throw new Error((await response.json()).error);
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += value;
+    const lines = buffer.split("\n");
+    buffer = lines.pop();
+    for (const event of lines.map((line) => JSON.parse(line))) {
+      if (signal.aborted) return;
+      if (event.match) {
+        updateRequirement(event.match);
+        continue;
+      }
+      $("match-summary").replaceWith(summaryOf(event.report));
+      showImprovements(event.report);
+      const count = event.timing.accepted;
+      const seconds = ((performance.now() - started) / 1000).toFixed(1);
+      $("status").textContent = event.error
+        ? `${event.error} The results from the rules are shown.`
+        : `${label} reviewed ${event.timing.asked} open requirements in ${seconds} s and found ` +
+          `related evidence for ${count}.`;
+    }
+  }
+}
+
+function startReview() {
+  if (!samples.model || !$("use-model").checked) return;
+  $("status").textContent += ` ${samples.model.provider} is reviewing what the rules left open…`;
+  review(current.target, current.text).catch((error) => {
+    if (error.name === "AbortError") return;
+    $("status").textContent = "The model review failed. The results from the rules are shown.";
+  });
 }
 
 // Improvements
@@ -294,6 +356,8 @@ function selectTab(name) {
 }
 
 function clearResults() {
+  if (reviewing) reviewing.abort();
+  reviewing = null;
   current = null;
   showTailored = null;
   $("findings").hidden = true;
@@ -337,6 +401,7 @@ $("setup").addEventListener("submit", (event) => {
       job_title: job ? job.title : $("job-title").value,
       company: job ? job.company : "",
     };
+    const started = performance.now();
     const result = await post("/api/analyze", { ...document_, ...target });
     current = { text: result.resume_text, target };
     $("version-choice").replaceChildren(
@@ -349,7 +414,9 @@ $("setup").addEventListener("submit", (event) => {
     showRequirements(result.report);
     showImprovements(result.report);
     $("status").textContent =
-      `${result.report.matches.length} requirements checked for ${result.report.job_title}.`;
+      `${result.report.matches.length} requirements checked for ${result.report.job_title} in ` +
+      `${((performance.now() - started) / 1000).toFixed(1)} s.`;
+    startReview();
   });
 });
 
@@ -389,6 +456,14 @@ $("version-choice").addEventListener("change", versionChosen);
   } catch {
     fail("The samples could not be loaded. Restart the demo and reload this page.");
     return;
+  }
+  if (samples.model) {
+    const { provider, name, local } = samples.model;
+    $("model-option").hidden = false;
+    $("model-option").querySelector("span").textContent = `Review with ${name}`;
+    $("privacy").textContent = local ? "Runs on this computer. Nothing is saved."
+      : `Statements from the resume are sent to ${provider}, without name or contact details. ` +
+        "Nothing is saved here.";
   }
   $("resume-choice").replaceChildren(
     ...samples.resumes.map((item) => new Option(`${item.name}: ${item.label}`, item.id)),

@@ -2,6 +2,7 @@
 
 Every analysis goes through the MCP server's own tools, over an in-process MCP connection, so the
 page shows exactly what any MCP client would receive. Nothing is written to disk or logged.
+If a language model provider was chosen, it then reviews what the rules left open.
 """
 
 import argparse
@@ -9,6 +10,9 @@ import asyncio
 import json
 import logging
 import sys
+import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from importlib.resources import files
 from typing import Any
 
@@ -19,10 +23,14 @@ from starlette.applications import Starlette
 from starlette.middleware import Middleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import Request
-from starlette.responses import JSONResponse, Response
+from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 
+from resume_intelligence.engines.audit_engine import generate_audit_report
 from resume_intelligence.engines.resume_parser import extract_pdf_text_from_bytes
+from resume_intelligence.llm.providers import LLMClient, LLMConfig, ProviderError, load_config
+from resume_intelligence.llm.reviewer import ReviewStats, review_matches
+from resume_intelligence.models.evidence import AuditReport
 from resume_intelligence.server import MAX_REQUEST_BYTES, InvalidInputError, decode_pdf, mcp
 
 # There is no login, so the page must never be reachable from another computer.
@@ -115,9 +123,64 @@ def _job(data: dict[str, Any]) -> dict[str, Any]:
 
 
 async def _analyze(data: dict[str, Any]) -> dict[str, Any]:
+    started = time.perf_counter()
     text = await asyncio.to_thread(_resume_text, data, "resume")
+    read = time.perf_counter()
     report = await call_tool("analyze_resume", {"resume_text": text, **_job(data)})
-    return {"report": report, "resume_text": text}
+    timing = {
+        "read_ms": round((read - started) * 1000, 1),
+        "rules_ms": round((time.perf_counter() - read) * 1000, 1),
+    }
+    return {"report": report, "resume_text": text, "timing": timing}
+
+
+async def _review(client: LLMClient, report: AuditReport) -> AsyncIterator[dict[str, Any]]:
+    """Yield results the model strengthens as they arrive, then the updated report."""
+    stats = ReviewStats()
+    matches = {match.requirement_id: match for match in report.matches}
+    problem = None
+    try:
+        async for match in review_matches(client, report.candidate_profile, report.matches, stats):
+            matches[match.requirement_id] = match
+            yield {"match": match.model_dump(mode="json")}
+    except ProviderError as exc:
+        problem = str(exc)
+    except Exception:
+        problem = "The language model review failed unexpectedly."
+    updated = generate_audit_report(
+        resume=report.candidate_profile, job_title=report.job_title, company=report.company,
+        requirements=[], matches=list(matches.values()),
+    )
+    updated.warnings = report.warnings
+    yield {
+        "report": updated.model_dump(mode="json"),
+        "error": problem,
+        "timing": {
+            "asked": stats.asked,
+            "accepted": stats.accepted,
+            "rejected": stats.rejected,
+            "first_answer_ms": stats.first_answer_ms and round(stats.first_answer_ms, 1),
+            "model_ms": round(stats.model_ms, 1),
+            "validation_ms": round(stats.validation_ms, 1),
+        },
+    }
+
+
+def _review_endpoint(client: LLMClient) -> Any:
+    async def prepare(data: dict[str, Any]) -> AuditReport:
+        arguments = {"resume_text": _text_field(data, "resume_text"), **_job(data)}
+        return AuditReport.model_validate(await call_tool("analyze_resume", arguments))
+
+    async def lines(report: AuditReport) -> AsyncIterator[str]:
+        async for event in _review(client, report):
+            yield json.dumps(event) + "\n"
+
+    def respond(report: AuditReport) -> Response:
+        return StreamingResponse(
+            lines(report), media_type="application/x-ndjson", headers=_HEADERS
+        )
+
+    return _endpoint(prepare, respond)
 
 
 async def _compare(data: dict[str, Any]) -> dict[str, Any]:
@@ -130,7 +193,11 @@ async def _compare(data: dict[str, Any]) -> dict[str, Any]:
     return {"report": report, "tailored_text": tailored}
 
 
-def _endpoint(handler: Any) -> Any:
+def _respond_json(result: dict[str, Any]) -> Response:
+    return JSONResponse(result, headers=_HEADERS)
+
+
+def _endpoint(handler: Any, build_response: Any = _respond_json) -> Any:
     async def respond(request: Request) -> Response:
         try:
             result = await handler(await _read_json(request))
@@ -143,7 +210,7 @@ def _endpoint(handler: Any) -> Any:
             # Say nothing about the cause: it could quote the resume.
             message = "The analysis failed unexpectedly. Try again, or use another document."
             return JSONResponse({"error": message}, 500, _HEADERS)
-        return JSONResponse(result, headers=_HEADERS)
+        return build_response(result)
 
     return respond
 
@@ -154,19 +221,40 @@ async def _page(request: Request) -> Response:
     return Response(content, media_type=media_type, headers=_HEADERS)
 
 
-async def _samples(request: Request) -> Response:
-    return JSONResponse(load_samples(), headers=_HEADERS)
+def _samples(client: LLMClient | None) -> Any:
+    model = None
+    if client is not None:
+        provider = client.config.provider
+        model = {
+            "provider": provider.label, "name": client.config.model, "local": provider.local
+        }
+
+    async def respond(request: Request) -> Response:
+        return JSONResponse({**load_samples(), "model": model}, headers=_HEADERS)
+
+    return respond
 
 
-def create_app() -> Starlette:
-    """Build the demonstration app."""
+def create_app(client: LLMClient | None = None) -> Starlette:
+    """Build the demonstration app, with a model review only when a client is given."""
+    @asynccontextmanager
+    async def lifespan(app: Starlette) -> AsyncIterator[None]:
+        yield
+        if client is not None:
+            await client.aclose()
+
+    review = (
+        [Route("/api/review", _review_endpoint(client), methods=["POST"])] if client else []
+    )
     return Starlette(
         routes=[
             *(Route(path, _page) for path in _PAGE_FILES),
-            Route("/api/samples", _samples),
+            Route("/api/samples", _samples(client)),
             Route("/api/analyze", _endpoint(_analyze), methods=["POST"]),
             Route("/api/compare", _endpoint(_compare), methods=["POST"]),
+            *review,
         ],
+        lifespan=lifespan,
         # Refusing other host names keeps websites from reaching this page through DNS tricks.
         middleware=[Middleware(TrustedHostMiddleware, allowed_hosts=[HOST, "localhost"])],
     )
@@ -229,8 +317,23 @@ def run(argv: list[str] | None = None) -> None:
             sys.exit("Some samples did not give the expected result.")
         print("The demo is ready.")
         return
+    try:
+        config: LLMConfig | None = load_config()
+    except ProviderError as exc:
+        parser.error(str(exc))
+    if config is None:
+        print("No language model is configured. Everything runs on this computer.")
+    elif config.provider.local:
+        print(f"{config.model} on {config.provider.label} reviews what the rules leave open.")
+    else:
+        print(
+            f"Resume statements will be sent to {config.provider.label} ({config.model}). "
+            "Unset RESUME_LLM_PROVIDER to keep everything on this computer."
+        )
+    client = LLMClient(config) if config else None
     print(f"Open http://{HOST}:{args.port} in a browser. Press Ctrl+C to stop.", flush=True)
-    uvicorn.run(create_app(), host=HOST, port=args.port, log_level="warning", access_log=False)
+    app = create_app(client)
+    uvicorn.run(app, host=HOST, port=args.port, log_level="warning", access_log=False)
 
 
 if __name__ == "__main__":

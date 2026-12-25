@@ -40,10 +40,12 @@ __all__ = [
     "contains_phrase",
     "content_words",
     "evidence_items",
+    "is_aspiration",
     "is_keyword_list",
     "is_rarely_on_resumes",
     "match_requirement",
     "match_requirements",
+    "needs_fixed_rules",
     "normalize",
     "shown_in_use",
 ]
@@ -70,7 +72,8 @@ _CLAIM_SECTIONS = {"skills", "summary", "languages"}
 _TRAINING_SECTIONS = {"education", "certifications"}
 _NOT_EVIDENCE = re.compile(r"\S@\S|\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b")
 _ASPIRATION = re.compile(
-    r"\b(?:interest(?:ed)? in|eager to|seeking|looking (?:for|to)|hop(?:e|ing) to|"
+    r"\b(?:attended (?:a |an |the )?(?:talks?|lectures?|webinars?|conferences?|meetups?)|"
+    r"interest(?:ed)? in|eager to|seeking|looking (?:for|to)|hop(?:e|ing) to|"
     r"want(?:s|ing)? to|"
     r"currently learning|to learn|in learning|learning about|no (?:prior |direct |hands-on )?"
     r"(?:experience|exposure|knowledge)|not (?:yet )?(?:familiar|experienced|worked)|"
@@ -239,6 +242,18 @@ def evidence_items(resume: ResumeProfile) -> list[ResumeEvidence]:
 def shown_in_use(resume: ResumeProfile) -> list[str]:
     """Return the statements that describe something done, leaving out lists and summaries."""
     return [item.text for item in _evidence_items(resume) if _demonstrates(item)]
+
+
+def is_aspiration(text: str) -> bool:
+    """Whether text states an interest or a lack of experience instead of something done."""
+    return _ASPIRATION.search(text) is not None
+
+
+def needs_fixed_rules(requirement: str) -> bool:
+    """Whether a requirement is about dates, degrees, soft skills, or logistics."""
+    return is_rarely_on_resumes(requirement) or bool(
+        parse_degree(requirement) or parse_years(requirement)
+    )
 
 
 def is_rarely_on_resumes(requirement: str) -> bool:

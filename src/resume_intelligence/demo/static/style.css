@@ -50,6 +50,8 @@ label { display: block; font-size: .9rem; color: var(--quiet); margin: .1rem 0 .
 .own label { margin-top: .6rem; }
 .go { padding-top: 2.95rem; }
 .go p { font-size: .85rem; color: var(--quiet); margin-top: .35rem; }
+.go { max-width: 17rem; }
+.check { display: flex; gap: .4rem; align-items: baseline; margin-top: .35rem; color: var(--ink); }
 details summary { cursor: pointer; font-size: .9rem; margin-top: .4rem; color: var(--action); }
 details pre { white-space: pre-wrap; font: .9rem/1.5 var(--ui); max-height: 18rem; overflow: auto; }
 .status { min-height: 1.5rem; margin-bottom: .75rem; color: var(--quiet); }

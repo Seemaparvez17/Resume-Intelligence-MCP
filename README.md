@@ -132,9 +132,54 @@ resume-intelligence-demo
 
 Open <http://127.0.0.1:8765>. Use `--port` to choose another port.
 
-The page calls the MCP tools described below. It is only reachable from this computer, stores nothing, and logs no resume or job text. It has no login, so do not put it behind a public address.
+The page calls the MCP tools described below. It is only reachable from this computer, stores nothing, and logs no resume or job text. Nothing leaves the computer unless you turn on a hosted model. It has no login, so do not put it behind a public address.
 
 [docs/founder-demo.md](docs/founder-demo.md) has a step-by-step walkthrough with expected results, likely questions, and known limitations. This is an independent project, and it is not integrated with any job platform.
+
+### Optional language model review
+
+The rules can miss evidence that uses entirely different words. A language model can review the requirements the rules leave open. It is off by default, and an API key alone does not turn it on:
+
+```bash
+export RESUME_LLM_PROVIDER=gemini
+export GEMINI_API_KEY=...
+resume-intelligence-demo
+```
+
+| Provider | `RESUME_LLM_PROVIDER` | Key | Model unless `RESUME_LLM_MODEL` is set |
+| --- | --- | --- | --- |
+| OpenAI | `openai` | `OPENAI_API_KEY` | `gpt-6-luna` |
+| Google Gemini | `gemini` | `GEMINI_API_KEY` | `gemini-3.5-flash-lite` |
+| Groq | `groq` | `GROQ_API_KEY` | `openai/gpt-oss-20b` |
+| Ollama, on this computer | `ollama` | none | none: choose one that supports JSON schemas |
+
+Only Gemini has been tested with real requests so far, so no provider is recommended over the others. `RESUME_LLM_TIMEOUT` sets the time limit in seconds (default 15), and `OLLAMA_BASE_URL` the address of Ollama.
+
+- **What is sent:** the open requirements and the resume's work, project, and similar statements. The name, contact details, skills list, and education section are left out. Employer names and anything written inside a statement are sent. Read the provider's data terms, because free tiers may use what you send to improve products.
+- **What the model can do:** cite numbered statements as related or partial evidence. It cannot lower a result, call a requirement fully shown, or decide on degrees, dates, soft skills, or logistics. A product must be named in the cited statement. Answers that fail a check are dropped.
+- **Speed:** the results of the rules appear first. One request covers all open requirements, and accepted answers appear as they arrive. Groq does not stream answers that follow a schema, so they arrive together.
+- **If it fails:** the results of the rules stay on the page with a message.
+
+Only the demonstration page uses this. The MCP tools never contact a provider. Version comparison uses the rules alone.
+
+To compare models on 12 invented resume and job pairs with hand-written labels:
+
+```bash
+python benchmarks/compare_models.py openai:gpt-6-luna gemini:gemini-3.5-flash-lite groq:openai/gpt-oss-20b
+```
+
+Add `--pause 4` to stay within a free plan's limits. Results on 2026-12-25 with a Gemini key, one request at a time:
+
+| | Evidence found | False evidence | Failed requests | Median time | 95% within | Cost per 1,000 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Rules only | 3 of 105 | 6 of 114 | none | 0.01 s | 0.01 s | none |
+| `gemini-3.5-flash-lite` | 105 of 105 | 6 of 114 | 0 of 36 | 1.5 s | 4.8 s | $0.53 |
+| `gemini-3.1-flash-lite` | 102 of 105 | 6 of 114 | 1 of 36 | 1.0 s | 3.0 s | $0.32 |
+| `gemini-3.8-flash` | no result | no result | 12 of 12 | no result | no result | no result |
+
+The counts add up three runs of the same 12 pairs. All false evidence comes from the rules; the models added none. Every `gemini-3.8-flash` request passed the 15-second limit, which may reflect the key's plan or the provider's load that day. Times leave out failed requests.
+
+These results do not measure accuracy on ordinary resumes: the pairs are few, invented, and deliberately worded so that the rules miss the evidence, and the instructions to the model were adjusted after a trial with one of them.
 
 ## Run the MCP Server
 
@@ -369,6 +414,10 @@ Resume-Intelligence-MCP/
 +-- examples/
 |   +-- analyze_pdf.py
 |
++-- benchmarks/
+|   +-- cases.json
+|   +-- compare_models.py
+|
 +-- src/
 |   +-- resume_intelligence/
 |       +-- demo/
@@ -388,6 +437,10 @@ Resume-Intelligence-MCP/
 |       |   +-- resume_parser.py
 |       |   +-- resume_sections.py
 |       |   +-- taxonomy.py
+|       |
+|       +-- llm/
+|       |   +-- providers.py
+|       |   +-- reviewer.py
 |       |
 |       +-- models/
 |       |   +-- evidence.py
