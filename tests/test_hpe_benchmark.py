@@ -3,15 +3,18 @@
 
 from pathlib import Path
 
+import pytest
+
 from resume_intelligence.engines.audit_engine import generate_audit_report
 from resume_intelligence.engines.requirement_extractor import extract_requirements
 from resume_intelligence.engines.resume_comparator import compare_resumes
-from resume_intelligence.engines.resume_parser import parse_resume_pdf
-
-
-FIXTURE_PATH = (
-    Path(__file__).parent / "fixtures" / "hpe_ai_enablement_job.txt"
+from resume_intelligence.engines.resume_parser import (
+    parse_resume_pdf,
+    parse_resume_text,
 )
+
+
+FIXTURE_PATH = Path(__file__).parent / "fixtures" / "hpe_ai_enablement_job.txt"
 
 
 def test_hpe_job_fixture_contains_expected_requirements():
@@ -35,13 +38,12 @@ def test_hpe_resume_benchmark_with_real_resume_files():
     tailored_path = Path("tests/fixtures/tailored_resume.pdf")
 
     if not original_path.exists() or not tailored_path.exists():
-        return
+        pytest.skip("Private benchmark PDFs are not included in the repository.")
 
     original = parse_resume_pdf(original_path)
     tailored = parse_resume_pdf(tailored_path)
 
     description = FIXTURE_PATH.read_text(encoding="utf-8")
-
     job = extract_requirements(
         description=description,
         title="AI Enablement Intern",
@@ -67,7 +69,6 @@ def test_hpe_resume_benchmark_with_real_resume_files():
 
 
 def test_hpe_comparison_identifies_tailored_resume_evidence():
-    """Verify that known HPE-relevant content is surfaced in the tailored resume."""
     original_text = """
 Jane Doe
 
@@ -92,9 +93,7 @@ Implemented signed-token controls and policy verification.
 Evaluated the system using a pre-registered CIC-IDS2017 protocol.
 """
 
-    original_path = FIXTURE_PATH
-    description = original_path.read_text(encoding="utf-8")
-
+    description = FIXTURE_PATH.read_text(encoding="utf-8")
     job = extract_requirements(
         description=description,
         title="AI Enablement Intern",
@@ -102,14 +101,8 @@ Evaluated the system using a pre-registered CIC-IDS2017 protocol.
     )
 
     comparisons = compare_resumes(
-        original=__import__(
-            "resume_intelligence.engines.resume_parser",
-            fromlist=["parse_resume_text"],
-        ).parse_resume_text(original_text),
-        tailored=__import__(
-            "resume_intelligence.engines.resume_parser",
-            fromlist=["parse_resume_text"],
-        ).parse_resume_text(tailored_text),
+        original=parse_resume_text(original_text),
+        tailored=parse_resume_text(tailored_text),
         requirements=job.requirements + job.responsibilities,
     )
 
