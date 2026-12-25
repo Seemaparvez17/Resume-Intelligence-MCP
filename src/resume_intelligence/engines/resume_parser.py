@@ -109,8 +109,28 @@ def parse_resume_text(text: str) -> ResumeProfile:
             if skill_name:
                 profile.skills.append(Skill(name=skill_name))
 
+    project_lines = sections.get("projects", [])
+
+    if project_lines:
+        project_title = project_lines[0]
+        project_description = " ".join(project_lines[1:])
+
+        profile.projects.append(
+            Project(
+                title=project_title,
+                description=project_description or project_title,
+            )
+        )
+
+        for line in project_lines:
+            profile.additional_evidence.append(
+                ResumeEvidence(
+                    text=line,
+                    source_section="projects",
+                )
+            )
+
     for section in (
-        "projects",
         "publications",
         "work_experience",
         "education",
@@ -118,7 +138,10 @@ def parse_resume_text(text: str) -> ResumeProfile:
     ):
         for line in sections.get(section, []):
             profile.additional_evidence.append(
-                ResumeEvidence(text=line, source_section=section)
+                ResumeEvidence(
+                    text=line,
+                    source_section=section,
+                )
             )
 
     return profile
