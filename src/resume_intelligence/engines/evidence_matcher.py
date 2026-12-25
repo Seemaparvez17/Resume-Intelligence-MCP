@@ -3,7 +3,11 @@
 
 import re
 
-from resume_intelligence.models.evidence import EvidenceMatch, MatchType
+from resume_intelligence.models.evidence import (
+    EvidenceMatch,
+    EvidenceTrace,
+    MatchType,
+)
 from resume_intelligence.models.job import JobRequirement
 from resume_intelligence.models.resume import ResumeProfile
 
@@ -195,6 +199,16 @@ def match_requirement(
                     "This does not prove the candidate lacks the qualification."
                 )
 
+    evidence_traces = [
+        EvidenceTrace(
+            text=text,
+            source_section=section,
+            match_type=match_type,
+            explanation=explanation,
+        )
+        for text, section in selected
+    ]
+
     return EvidenceMatch(
         requirement_id=requirement.id,
         requirement=requirement.description,
@@ -203,6 +217,7 @@ def match_requirement(
         source_sections=sorted({section for _, section in selected}),
         explanation=explanation,
         confidence=confidence,
+        evidence_traces=evidence_traces,
     )
 
 
