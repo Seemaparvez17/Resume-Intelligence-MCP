@@ -12,9 +12,9 @@ from resume_intelligence.models.resume import ResumeProfile
 
 def _extract_job_requirements(job_description: str, job_title: str, company: str | None):
     """Extract requirements or fail clearly instead of returning an empty audit."""
-    requirements = _extract_job_requirements(
-        job_description=job_description,
-        job_title=job_title,
+    job = extract_requirements(
+        description=job_description,
+        title=job_title,
         company=company,
     )
     requirements = (
@@ -30,7 +30,6 @@ def _extract_job_requirements(job_description: str, job_title: str, company: str
             "Preferred Qualifications, or Responsibilities."
         )
     return requirements
-
 
 mcp = FastMCP(
     name="Resume Intelligence MCP",
