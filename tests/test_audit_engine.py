@@ -20,7 +20,7 @@ def make_requirement(
     )
 
 
-def test_audit_generates_direct_evidence_and_traces():
+def test_audit_marks_skills_only_as_partial_evidence():
     resume = ResumeProfile(
         name="Jane Doe",
         skills=[Skill(name="Python")],
@@ -37,10 +37,11 @@ def test_audit_generates_direct_evidence_and_traces():
     assert report.job_title == "AI Engineer"
     assert report.candidate_name == "Jane Doe"
     assert len(report.matches) == 1
-    assert report.matches[0].match_type == MatchType.DIRECT
+    assert report.matches[0].match_type == MatchType.PARTIAL
     assert report.matches[0].evidence_traces
     assert report.matches[0].evidence_traces[0].text == "Python"
     assert report.matches[0].evidence_traces[0].source_section == "skills"
+    assert "skills section" in report.matches[0].explanation
 
 
 def test_audit_identifies_partial_evidence():
