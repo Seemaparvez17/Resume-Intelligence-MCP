@@ -1,3 +1,4 @@
+
 """Extract and organize evidence from PDF resumes."""
 
 import re
@@ -93,7 +94,6 @@ def split_sections(text: str) -> dict[str, list[str]]:
 def parse_resume_text(text: str) -> ResumeProfile:
     """Convert extracted resume text into a structured evidence profile."""
     sections = split_sections(text)
-
     profile = ResumeProfile()
 
     summary_lines = sections.get("summary", [])
@@ -109,38 +109,16 @@ def parse_resume_text(text: str) -> ResumeProfile:
             if skill_name:
                 profile.skills.append(Skill(name=skill_name))
 
-    project_lines = sections.get("projects", [])
-    if project_lines:
-        blocks = re.split(r"\s{2,}", "\n".join(project_lines))
-
-        if len(blocks) == 1:
-            blocks = [project_lines[0]]
-            if len(project_lines) > 1:
-                blocks[0] = project_lines[0]
-                for line in project_lines[1:]:
-                    profile.additional_evidence.append(
-                        ResumeEvidence(
-                            text=line,
-                            source_section="projects",
-                        )
-                    )
-
-        for block in blocks:
-            if block.strip():
-                profile.projects.append(
-                    Project(
-                        title=block[:120].strip(),
-                        description=block.strip(),
-                    )
-                )
-
-    for section in ("publications", "work_experience", "education", "additional"):
+    for section in (
+        "projects",
+        "publications",
+        "work_experience",
+        "education",
+        "additional",
+    ):
         for line in sections.get(section, []):
             profile.additional_evidence.append(
-                ResumeEvidence(
-                    text=line,
-                    source_section=section,
-                )
+                ResumeEvidence(text=line, source_section=section)
             )
 
     return profile
