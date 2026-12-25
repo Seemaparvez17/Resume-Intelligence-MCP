@@ -8,10 +8,22 @@ from resume_intelligence.models.resume import ResumeProfile
 
 CONCEPT_ALIASES = {
     "agentic ai": ["multi-agent", "multi agent", "autonomous agents", "ai agents"],
-    "ai guardrails": ["policy verification", "policy enforcement", "prompt injection defense", "safety constraints"],
-    "experiment design": ["pre-registered protocol", "experimental protocol", "controlled experiment", "evaluation protocol"],
-    "experiment evaluation": ["model evaluation", "error analysis", "performance evaluation", "evaluation protocol"],
-    "generative ai": ["large language model", "large language models", "llm", "llms", "generative model"],
+    "ai guardrails": [
+        "policy verification", "policy enforcement",
+        "prompt injection defense", "safety constraints",
+    ],
+    "experiment design": [
+        "pre-registered protocol", "experimental protocol",
+        "controlled experiment", "evaluation protocol",
+    ],
+    "experiment evaluation": [
+        "model evaluation", "error analysis",
+        "performance evaluation", "evaluation protocol",
+    ],
+    "generative ai": [
+        "large language model", "large language models",
+        "llm", "llms", "generative model",
+    ],
     "ai ml frameworks": ["pytorch", "tensorflow", "scikit-learn", "hugging face transformers"],
 }
 
@@ -100,11 +112,6 @@ def match_requirement(requirement: JobRequirement, resume: ResumeProfile) -> Evi
         term for term in terms
         if any(contains_phrase(text, term) for text, _ in substantive)
     }
-    skill_terms = {
-        term for term in terms
-        if any(contains_phrase(text, term) for text, _ in skills)
-    }
-
     direct_matches = [
         (text, section) for text, section in substantive
         if any(contains_phrase(text, term) for term in terms)
@@ -191,7 +198,12 @@ def match_requirement(requirement: JobRequirement, resume: ResumeProfile) -> Evi
                 )
 
     traces = [
-        EvidenceTrace(text=text, source_section=section, match_type=match_type, explanation=explanation)
+        EvidenceTrace(
+            text=text,
+            source_section=section,
+            match_type=match_type,
+            explanation=explanation,
+        )
         for text, section in selected
     ]
     return EvidenceMatch(
@@ -206,6 +218,8 @@ def match_requirement(requirement: JobRequirement, resume: ResumeProfile) -> Evi
     )
 
 
-def match_requirements(requirements: list[JobRequirement], resume: ResumeProfile) -> list[EvidenceMatch]:
+def match_requirements(
+    requirements: list[JobRequirement], resume: ResumeProfile
+) -> list[EvidenceMatch]:
     """Match multiple job requirements against a resume."""
     return [match_requirement(requirement, resume) for requirement in requirements]
