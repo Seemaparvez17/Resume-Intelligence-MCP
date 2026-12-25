@@ -1,0 +1,72 @@
+{
+  "resumes": [
+    {
+      "id": "data_engineer",
+      "name": "Avery Lindqvist",
+      "label": "Data engineer, retail",
+      "file": "data_engineer.txt",
+      "suggested_job": "data_platform",
+      "versions": [
+        {
+          "id": "tailored",
+          "label": "Tailored",
+          "file": "data_engineer_tailored.txt",
+          "expected_verdict": "stronger"
+        },
+        {
+          "id": "keywords",
+          "label": "Keywords added",
+          "file": "data_engineer_keywords.txt",
+          "expected_verdict": "no_material_change"
+        },
+        {
+          "id": "overclaimed",
+          "label": "Overclaimed",
+          "file": "data_engineer_overclaimed.txt",
+          "expected_verdict": "weaker"
+        }
+      ],
+      "expected_counts": {
+        "direct": 5,
+        "semantic": 1,
+        "partial": 2,
+        "no_evidence": 4
+      }
+    },
+    {
+      "id": "ai_graduate",
+      "name": "Tomas Okafor",
+      "label": "AI graduate student",
+      "file": "ai_graduate.txt",
+      "suggested_job": "applied_ai",
+      "versions": [
+        {
+          "id": "tailored",
+          "label": "Tailored",
+          "file": "ai_graduate_tailored.txt",
+          "expected_verdict": "stronger"
+        }
+      ],
+      "expected_counts": {
+        "direct": 3,
+        "semantic": 1,
+        "partial": 3,
+        "no_evidence": 5
+      }
+    }
+  ],
+  "jobs": [
+    {
+      "id": "data_platform",
+      "title": "Data Platform Engineer",
+      "company": "Tailspin Toys",
+      "file": "job_data_platform.txt"
+    },
+    {
+      "id": "applied_ai",
+      "title": "Applied AI Engineer",
+      "company": "Wingtip Learning",
+      "file": "job_applied_ai.txt"
+    }
+  ]
+}

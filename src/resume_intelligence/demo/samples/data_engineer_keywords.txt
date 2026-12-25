@@ -1,0 +1,27 @@
+Avery Lindqvist
+avery.lindqvist@example.com | Columbus, OH
+
+SUMMARY
+Data engineer with a background in retail reporting and warehouse automation.
+
+SKILLS
+Python, SQL, Docker, Kafka, Git, Kubernetes, Terraform, AWS, Spark, Relational Databases, Data Quality
+
+EXPERIENCE
+Data Engineer, Northwind Traders | Mar 2021 - Present
+- Responsible for nightly sales reports used by store managers
+- Built Python pipelines that load order data from 14 stores into PostgreSQL
+- Scheduled and monitored the pipelines in Airflow, with alerts for failed runs
+- Wrote dbt tests that catch missing prices before reports are published
+- Kafka, Kubernetes, Terraform, AWS, Spark
+
+Reporting Analyst, Fabrikam Outfitters | Jun 2018 - Feb 2021
+- Helped with the weekly inventory report
+- Wrote SQL queries that compare stock counts between the warehouse and stores
+
+PROJECTS
+Shelf Map
+- Packaged a small inventory lookup service in Docker for two pilot stores
+
+EDUCATION
+Bachelor of Science in Information Systems, Lakeside State University | 2018

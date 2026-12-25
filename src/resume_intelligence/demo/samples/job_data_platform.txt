@@ -1,0 +1,26 @@
+Data Platform Engineer
+Tailspin Toys | Remote (US)
+
+About us
+Tailspin Toys runs 200 toy stores and a growing online shop.
+
+Responsibilities
+- Build and maintain the data pipelines behind store and online reporting
+- Work with analysts to agree on shared definitions of sales and stock
+
+Requirements
+- Bachelor's degree in Computer Science, Information Systems, or a related field
+- 3+ years of experience with Python
+- Strong SQL and experience with relational databases
+- Experience with Airflow or a similar scheduler
+- Experience with Docker
+- Experience with Kafka
+- Experience with Kubernetes
+- Clear written communication
+
+Preferred Qualifications
+- Experience with dbt
+- Experience with Terraform
+
+Benefits
+- Medical and dental insurance

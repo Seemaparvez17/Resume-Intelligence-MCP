@@ -38,9 +38,16 @@ __all__ = [
     "CONCEPT_ALIASES",
     "collect_resume_evidence",
     "contains_phrase",
+    "content_words",
+    "evidence_items",
+    "is_aspiration",
+    "is_keyword_list",
+    "is_rarely_on_resumes",
     "match_requirement",
     "match_requirements",
+    "needs_fixed_rules",
     "normalize",
+    "shown_in_use",
 ]
 
 # Words that describe how a requirement is phrased rather than what it asks for.
@@ -65,7 +72,8 @@ _CLAIM_SECTIONS = {"skills", "summary", "languages"}
 _TRAINING_SECTIONS = {"education", "certifications"}
 _NOT_EVIDENCE = re.compile(r"\S@\S|\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b")
 _ASPIRATION = re.compile(
-    r"\b(?:interest(?:ed)? in|eager to|seeking|looking (?:for|to)|hop(?:e|ing) to|"
+    r"\b(?:attended (?:a |an |the )?(?:talks?|lectures?|webinars?|conferences?|meetups?)|"
+    r"interest(?:ed)? in|eager to|seeking|looking (?:for|to)|hop(?:e|ing) to|"
     r"want(?:s|ing)? to|"
     r"currently learning|to learn|in learning|learning about|no (?:prior |direct |hands-on )?"
     r"(?:experience|exposure|knowledge)|not (?:yet )?(?:familiar|experienced|worked)|"
@@ -226,14 +234,55 @@ def _evidence_items(resume: ResumeProfile) -> list[ResumeEvidence]:
     return items
 
 
+def evidence_items(resume: ResumeProfile) -> list[ResumeEvidence]:
+    """Collect searchable evidence with its section and the entry it belongs to."""
+    return _evidence_items(resume)
+
+
+def shown_in_use(resume: ResumeProfile) -> list[str]:
+    """Return the statements that describe something done, leaving out lists and summaries."""
+    return [item.text for item in _evidence_items(resume) if _demonstrates(item)]
+
+
+def is_aspiration(text: str) -> bool:
+    """Whether text states an interest or a lack of experience instead of something done."""
+    return _ASPIRATION.search(text) is not None
+
+
+def needs_fixed_rules(requirement: str) -> bool:
+    """Whether a requirement is about dates, degrees, soft skills, or logistics."""
+    return is_rarely_on_resumes(requirement) or bool(
+        parse_degree(requirement) or parse_years(requirement)
+    )
+
+
+def is_rarely_on_resumes(requirement: str) -> bool:
+    """Whether a requirement concerns soft skills or logistics that need a conversation."""
+    return bool(_LOGISTICS.search(requirement) or _SOFT_SKILL.search(requirement))
+
+
 def collect_resume_evidence(resume: ResumeProfile) -> list[tuple[str, str]]:
     """Collect searchable evidence and its source section."""
     return [(item.text, item.source_section) for item in _evidence_items(resume)]
 
 
+def is_keyword_list(text: str) -> bool:
+    """Whether text only lists skills, such as "Kafka, Docker, Spark", and describes no work."""
+    label, colon, listed = text.partition(":")
+    if colon and len(label.split()) <= 3:
+        text = listed
+    parts = [part for part in re.split(r"[,;|/•·]|\band\b|&", text) if part.strip(" .()")]
+    if len(parts) < (1 if colon else 3) or any(len(part.split()) > 4 for part in parts):
+        return False
+    known = sum(1 for part in parts if canonical_name(part.strip(" .()")))
+    return known > len(parts) / 2
+
+
 def _demonstrates(item: ResumeEvidence) -> bool:
     """Whether text describes something done, rather than something listed."""
     if item.source_section in _CLAIM_SECTIONS | _TRAINING_SECTIONS:
+        return False
+    if is_keyword_list(item.text):
         return False
     if item.source_section == "additional":
         return len(item.text.split()) >= 6
@@ -372,7 +421,8 @@ def _skill_criterion(
         sections = sorted({hit.item.source_section for hit in best})
         verb = "studied or certified" if set(sections) <= _TRAINING_SECTIONS else "listed"
         criterion.note = (
-            f"{criterion.label}: {verb} in the {' and '.join(sections)} section, but no "
+            f"{criterion.label}: {verb} in the "
+            f"{' and '.join(sections).replace('_', ' ')} section, but no "
             "project, work, or publication evidence demonstrates its use"
         )
     else:
@@ -514,6 +564,11 @@ def _tokens(text: str) -> dict[str, str]:
         for word in words
         if len(word) > 2 and word not in STOPWORDS and not word.isdigit()
     }
+
+
+def content_words(text: str) -> set[str]:
+    """Return the stems of the words that carry a statement's meaning."""
+    return set(_tokens(text))
 
 
 def _core_phrase(text: str) -> str:

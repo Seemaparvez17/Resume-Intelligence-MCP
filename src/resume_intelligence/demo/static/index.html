@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resume Intelligence</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="masthead">
+  <h1>Resume Intelligence</h1>
+  <p>Checks each job requirement against what the resume actually says.</p>
+</header>
+
+<form class="setup" id="setup" novalidate>
+  <fieldset>
+    <legend>1. Resume</legend>
+    <label for="resume-choice">Choose a sample or use your own</label>
+    <select id="resume-choice"></select>
+    <div id="resume-own" class="own" hidden>
+      <label for="resume-file">PDF or text file, up to 10 MB and 50 pages</label>
+      <input type="file" id="resume-file" accept=".pdf,.txt">
+      <label for="resume-text">Or paste the resume</label>
+      <textarea id="resume-text" rows="6"></textarea>
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>2. Job</legend>
+    <label for="job-choice">Choose a sample or use your own</label>
+    <select id="job-choice"></select>
+    <div id="job-own" class="own" hidden>
+      <label for="job-title">Job title</label>
+      <input type="text" id="job-title">
+      <label for="job-text">Paste the full job description</label>
+      <textarea id="job-text" rows="6"></textarea>
+    </div>
+    <details id="job-preview"><summary>Read the job description</summary><pre></pre></details>
+  </fieldset>
+  <div class="go">
+    <button type="submit" id="analyze">Analyze resume</button>
+    <p id="privacy">Runs on this computer. Nothing is saved.</p>
+    <label id="model-option" class="check" hidden><input type="checkbox" id="use-model" checked> <span></span></label>
+  </div>
+</form>
+
+<p id="status" class="status" role="status" aria-live="polite"></p>
+<p id="error" class="error" role="alert" hidden></p>
+
+<main id="workspace" class="workspace">
+  <section class="paper" aria-label="Resume">
+    <p id="resume-caption" class="caption" aria-live="polite"></p>
+    <div id="resume-view" class="sheet" tabindex="0"></div>
+  </section>
+
+  <section class="findings" id="findings" hidden>
+    <div role="tablist" class="tabs" aria-label="Results">
+      <button role="tab" id="tab-match" aria-controls="panel-match" aria-selected="true">Requirements</button>
+      <button role="tab" id="tab-improve" aria-controls="panel-improve" aria-selected="false" tabindex="-1">Improvements</button>
+      <button role="tab" id="tab-compare" aria-controls="panel-compare" aria-selected="false" tabindex="-1">Compare versions</button>
+    </div>
+    <div role="tabpanel" id="panel-match" aria-labelledby="tab-match"></div>
+    <div role="tabpanel" id="panel-improve" aria-labelledby="tab-improve" hidden></div>
+    <div role="tabpanel" id="panel-compare" aria-labelledby="tab-compare" hidden>
+      <form id="compare-form" class="compare-form" novalidate>
+        <label for="version-choice">Compare the resume with</label>
+        <div class="row">
+          <select id="version-choice"></select>
+          <button type="submit" id="compare">Compare versions</button>
+        </div>
+        <div id="version-own" class="own" hidden>
+          <label for="version-file">PDF or text file, up to 10 MB and 50 pages</label>
+          <input type="file" id="version-file" accept=".pdf,.txt">
+          <label for="version-text">Or paste the tailored resume</label>
+          <textarea id="version-text" rows="6"></textarea>
+        </div>
+      </form>
+      <div id="comparison"></div>
+    </div>
+  </section>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>
