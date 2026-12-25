@@ -31,7 +31,7 @@ Developed a multi-agent system for security alert analysis.
 
 
 def test_analyze_resume_returns_audit_report():
-    result = analyze_resume(
+    result = analyze_resume.fn(
         resume_text=RESUME_TEXT,
         job_description=JOB_DESCRIPTION,
         job_title="AI Engineer Intern",
@@ -49,7 +49,7 @@ Publications:
 Research on AI security evaluation.
 """
 
-    result = compare_resume_versions(
+    result = compare_resume_versions.fn(
         original_resume_text=RESUME_TEXT,
         tailored_resume_text=tailored_text,
         job_description=JOB_DESCRIPTION,
@@ -70,7 +70,7 @@ def test_analyze_structured_resume_accepts_resume_data():
         ],
     }
 
-    result = analyze_structured_resume(
+    result = analyze_structured_resume.fn(
         resume_data=resume_data,
         job_description=JOB_DESCRIPTION,
         job_title="AI Engineer Intern",
