@@ -1,0 +1,121 @@
+
+"""FastMCP server for evidence-aware resume intelligence."""
+
+from fastmcp import FastMCP
+
+from resume_intelligence.engines.audit_engine import generate_audit_report
+from resume_intelligence.engines.requirement_extractor import extract_requirements
+from resume_intelligence.engines.resume_parser import parse_resume_text
+from resume_intelligence.models.resume import ResumeProfile
+
+mcp = FastMCP(
+    name="Resume Intelligence MCP",
+    instructions=(
+        "An evidence-aware resume analysis server. "
+        "It evaluates job requirements against resume evidence, "
+        "compares original and tailored resumes, and produces "
+        "explainable audit reports. Never invent candidate qualifications."
+    ),
+)
+
+
+@mcp.tool
+def analyze_resume(
+    resume_text: str,
+    job_description: str,
+    job_title: str,
+    company: str | None = None,
+) -> dict:
+    """Analyze a resume against a job description.
+
+    Extracts resume evidence and job requirements, then generates
+    an explainable audit report.
+    """
+    resume = parse_resume_text(resume_text)
+
+    job = extract_requirements(
+        description=job_description,
+        title=job_title,
+        company=company,
+    )
+
+    report = generate_audit_report(
+        resume=resume,
+        job_title=job_title,
+        requirements=(
+            job.requirements
+            + job.preferred_qualifications
+            + job.responsibilities
+        ),
+    )
+
+    return report.model_dump(mode="json")
+
+
+@mcp.tool
+def compare_resume_versions(
+    original_resume_text: str,
+    tailored_resume_text: str,
+    job_description: str,
+    job_title: str,
+    company: str | None = None,
+) -> dict:
+    """Compare original and tailored resumes against the same job.
+
+    Identifies evidence found in both versions, newly surfaced evidence,
+    omitted evidence, and requirements without supporting resume evidence.
+    """
+    original = parse_resume_text(original_resume_text)
+    tailored = parse_resume_text(tailored_resume_text)
+
+    job = extract_requirements(
+        description=job_description,
+        title=job_title,
+        company=company,
+    )
+
+    report = generate_audit_report(
+        resume=original,
+        job_title=job_title,
+        requirements=(
+            job.requirements
+            + job.preferred_qualifications
+            + job.responsibilities
+        ),
+        tailored_resume=tailored,
+    )
+
+    return report.model_dump(mode="json")
+
+
+@mcp.tool
+def analyze_structured_resume(
+    resume_data: dict,
+    job_description: str,
+    job_title: str,
+    company: str | None = None,
+) -> dict:
+    """Analyze an already structured resume without parsing resume text."""
+    resume = ResumeProfile.model_validate(resume_data)
+
+    job = extract_requirements(
+        description=job_description,
+        title=job_title,
+        company=company,
+    )
+
+    report = generate_audit_report(
+        resume=resume,
+        job_title=job_title,
+        requirements=(
+            job.requirements
+            + job.preferred_qualifications
+            + job.responsibilities
+        ),
+    )
+
+    return report.model_dump(mode="json")
+
+
+if __name__ == "__main__":
+    mcp.run()
