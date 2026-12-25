@@ -84,7 +84,7 @@ def test_rejects_non_pdf_file():
 
 def test_preserves_unclassified_evidence():
     text = """
-    CERTIFICATIONS
+    ADDITIONAL DETAILS
     AWS Cloud Practitioner
     """
 
