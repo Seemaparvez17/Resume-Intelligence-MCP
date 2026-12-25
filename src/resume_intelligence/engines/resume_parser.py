@@ -120,6 +120,24 @@ def extract_pdf_text(file_path: str | Path) -> str:
     return text
 
 
+def extract_pdf_text_from_bytes(pdf_bytes: bytes) -> str:
+    """Extract selectable text from PDF bytes supplied by an MCP client."""
+    if not pdf_bytes:
+        raise ValueError("The uploaded PDF is empty.")
+    try:
+        with pymupdf.open(stream=pdf_bytes, filetype="pdf") as document:
+            pages = [page.get_text("text") for page in document]
+    except Exception as exc:
+        raise ValueError(f"Could not read PDF: {exc}") from exc
+
+    text = "\n".join(pages).strip()
+    if not text:
+        raise ValueError(
+            "No selectable text found. This PDF may be scanned and require OCR."
+        )
+    return text
+
+
 def split_sections(text: str) -> dict[str, list[str]]:
     """Split resume text into recognized sections."""
     sections: dict[str, list[str]] = {"additional": []}

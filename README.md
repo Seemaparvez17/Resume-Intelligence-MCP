@@ -138,7 +138,23 @@ Returns:
   Requirements without supporting resume evidence.
   Recommendations.
 
-### 2. `compare_resume_versions`
+### 2. `analyze_resume_pdf`
+
+Analyze a selectable-text PDF directly through the MCP server. Supply the PDF
+file bytes encoded as standard base64 in `resume_pdf_base64`, along with the
+job description and title. The decoded upload is limited to 10 MB. Scanned
+PDFs requiring OCR are not supported.
+
+Inputs:
+
+- `resume_pdf_base64`
+- `job_description`
+- `job_title`
+- `company` (optional)
+
+Returns the same evidence trace and audit structure as `analyze_resume`.
+
+### 3. `compare_resume_versions`
 
 Compare an original resume with an AI-tailored version.
 
@@ -159,7 +175,7 @@ Returns:
   Requirement-level comparisons.
   Audit recommendations.
 
-### 3. `analyze_structured_resume`
+### 4. `analyze_structured_resume`
 
 Analyze an already structured candidate profile.
 
