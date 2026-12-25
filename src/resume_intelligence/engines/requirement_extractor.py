@@ -55,6 +55,36 @@ PREFERRED_HEADINGS = {
     "preferred experience",
 }
 
+KEYWORD_PHRASES = (
+    "reinforcement learning",
+    "multi-gpu",
+    "deep learning",
+    "pytorch",
+    "tensorflow",
+    "python",
+    "android",
+    "llm agents",
+    "multi-agent systems",
+    "multi-agent",
+    "ai security",
+    "anomaly detection",
+    "controlled experiments",
+    "experiment design",
+    "language models",
+    "fine-tuning",
+    "policy optimization",
+    "reward design",
+    "usenix security",
+    "ieee security and privacy",
+    "neurips",
+    "icml",
+    "iclr",
+    "acl",
+    "emnlp",
+    "ccs",
+)
+
+
 RESPONSIBILITY_HEADINGS = {
     "responsibilities",
     "what you will do",
