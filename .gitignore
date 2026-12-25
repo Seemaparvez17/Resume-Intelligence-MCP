@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.coverage
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# Private resumes used for local benchmarks
+tests/fixtures/original_resume.pdf
+tests/fixtures/tailored_resume.pdf

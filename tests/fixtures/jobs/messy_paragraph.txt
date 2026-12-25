@@ -1,0 +1,1 @@
+Backend Engineer - Payments. We are a small team. Responsibilities: You will maintain payment APIs. You will improve observability. Requirements: 3+ years of experience with Go. Experience with Postgres and Redis. Familiarity with GraphQL. Preferred: Experience with Kubernetes is a plus. Benefits: Free lunch. Pension plan.

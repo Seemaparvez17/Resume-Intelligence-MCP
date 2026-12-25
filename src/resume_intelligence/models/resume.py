@@ -1,4 +1,3 @@
-
 """Structured models for candidate resume information."""
 
 from pydantic import BaseModel, Field
@@ -9,13 +8,16 @@ class ResumeEvidence(BaseModel):
 
     text: str = Field(min_length=1)
     source_section: str
-    title: str | None = None
+    title: str | None = Field(
+        default=None, description="The project, role, or heading this text belongs to."
+    )
 
 
 class Skill(BaseModel):
     """A technical or professional skill."""
 
     name: str
+    category: str | None = None
     evidence: list[str] = Field(default_factory=list)
 
 
@@ -23,9 +25,13 @@ class Project(BaseModel):
     """A research, engineering, or professional project."""
 
     title: str
-    description: str
+    description: str = ""
     technologies: list[str] = Field(default_factory=list)
     outcomes: list[str] = Field(default_factory=list)
+    highlights: list[str] = Field(
+        default_factory=list, description="Individual statements that make up the description."
+    )
+    date: str | None = None
 
 
 class Publication(BaseModel):
@@ -38,21 +44,37 @@ class Publication(BaseModel):
 
 
 class WorkExperience(BaseModel):
-    """A professional or academic work experience."""
+    """A professional, academic, or leadership position."""
 
     role: str
-    organization: str
-    description: str
+    organization: str = Field(default="", description="Empty when it could not be identified.")
+    description: str = ""
     achievements: list[str] = Field(default_factory=list)
+    location: str | None = None
+    start_date: str | None = Field(default=None, description="For example 'June 2022'.")
+    end_date: str | None = Field(default=None, description="For example 'May 2024' or 'Present'.")
+
+    @property
+    def label(self) -> str:
+        """Name the position the way it is cited in evidence."""
+        return f"{self.role}, {self.organization}" if self.organization else self.role
 
 
 class Education(BaseModel):
     """An academic qualification."""
 
     degree: str
-    institution: str
+    institution: str = Field(default="", description="Empty when it could not be identified.")
     field_of_study: str | None = None
     graduation_date: str | None = None
+    details: list[str] = Field(default_factory=list)
+
+
+class Certification(BaseModel):
+    """A certification, license, or completed course."""
+
+    name: str
+    date: str | None = None
 
 
 class ResumeProfile(BaseModel):
@@ -65,4 +87,12 @@ class ResumeProfile(BaseModel):
     publications: list[Publication] = Field(default_factory=list)
     work_experience: list[WorkExperience] = Field(default_factory=list)
     education: list[Education] = Field(default_factory=list)
-    additional_evidence: list[ResumeEvidence] = Field(default_factory=list)
+    certifications: list[Certification] = Field(default_factory=list)
+    leadership: list[WorkExperience] = Field(default_factory=list)
+    additional_evidence: list[ResumeEvidence] = Field(
+        default_factory=list,
+        description=(
+            "Verbatim resume statements with their section and entry, including text from "
+            "sections that were not recognized."
+        ),
+    )
