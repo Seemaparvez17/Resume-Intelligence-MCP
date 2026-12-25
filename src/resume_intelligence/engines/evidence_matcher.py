@@ -8,6 +8,7 @@ from resume_intelligence.models.job import JobRequirement
 from resume_intelligence.models.resume import ResumeProfile
 
 
+
 # Curated concept relationships. These surface potentially relevant evidence;
 # they do not prove that a candidate has a qualification.
 CONCEPT_ALIASES = {
