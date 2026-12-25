@@ -47,3 +47,6 @@ branch = true
 
 [tool.coverage.report]
 show_missing = true
+
+[tool.ruff.lint.isort]
+known-third-party = ["fitz"]
