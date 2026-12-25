@@ -134,7 +134,10 @@ def match_requirement(
 
     for text, section in resume_evidence:
         if any(contains_phrase(text, term) for term in search_terms):
-            direct_matches.append((text, section))
+            if section == "skills":
+                skills_only_matches.append((text, section))
+            else:
+                direct_matches.append((text, section))
 
     if direct_matches:
         selected = direct_matches
@@ -143,6 +146,14 @@ def match_requirement(
         explanation = (
             "Explicit terminology from the requirement was found in the resume. "
             "Review the cited evidence to confirm its context."
+        )
+    elif skills_only_matches:
+        selected = skills_only_matches
+        match_type = MatchType.PARTIAL
+        confidence = 0.35
+        explanation = (
+            "The skill is listed in the resume's skills section, but no project, "
+            "work, education, or publication evidence demonstrates its use."
         )
     else:
         normalized_requirement = normalize(requirement.description)
