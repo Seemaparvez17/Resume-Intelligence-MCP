@@ -1,3 +1,4 @@
+
 """Extract structured requirements from job descriptions."""
 
 import re
@@ -8,12 +9,20 @@ from resume_intelligence.models.job import (
     RequirementType,
 )
 
+
 REQUIRED_HEADINGS = {
     "requirements",
     "required qualifications",
     "minimum qualifications",
     "what you will need",
+    "what you'll need",
     "basic qualifications",
+    "education & experience",
+    "education and experience",
+    "knowledge & skills",
+    "knowledge and skills",
+    "who we're looking for",
+    "who we are looking for",
 }
 
 PREFERRED_HEADINGS = {
@@ -26,6 +35,7 @@ PREFERRED_HEADINGS = {
 RESPONSIBILITY_HEADINGS = {
     "responsibilities",
     "what you will do",
+    "what you'll do",
     "key responsibilities",
     "job responsibilities",
     "role overview",
@@ -87,12 +97,9 @@ def extract_requirements(
             current_section = heading_type
             continue
 
-        if current_section is None:
-            continue
-
         cleaned = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s*", "", line).strip()
 
-        if cleaned:
+        if cleaned and current_section is not None:
             sections[current_section].append(cleaned)
 
     def build_items(
