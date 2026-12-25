@@ -97,7 +97,6 @@ def test_preserves_unclassified_evidence():
     )
 
 
-
 def test_recognizes_hpe_resume_section_headings():
     assert normalize_heading("PUBLICATIONS AND SCHOLARLY WORK") == "publications"
     assert normalize_heading("CERTIFICATIONS & ACHIEVEMENTS") == "certifications"
