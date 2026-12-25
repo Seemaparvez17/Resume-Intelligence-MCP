@@ -217,7 +217,8 @@ Special Attributes:
 def test_extracts_individual_technical_keywords_from_compound_requirement():
     description = """
 Required Skills:
-- Strong Python and PyTorch skills, including writing training code and running multi-GPU experiments.
+- Strong Python and PyTorch skills, including writing training code and
+  running multi-GPU experiments.
 """
     job = extract_requirements(description, title="ML Research Intern")
     item = job.requirements[0]
