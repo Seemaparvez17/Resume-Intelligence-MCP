@@ -10,7 +10,11 @@ from resume_intelligence.engines.resume_parser import parse_resume_text
 from resume_intelligence.models.resume import ResumeProfile
 
 
-def _extract_job_requirements(job_description: str, job_title: str, company: str | None):
+def _extract_job_requirements(
+    job_description: str,
+    job_title: str,
+    company: str | None,
+):
     """Extract requirements or fail clearly instead of returning an empty audit."""
     job = extract_requirements(
         description=job_description,
