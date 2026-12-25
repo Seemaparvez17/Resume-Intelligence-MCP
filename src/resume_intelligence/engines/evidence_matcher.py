@@ -141,7 +141,9 @@ def match_requirement(
                 direct_matches.append((text, section))
 
     if direct_matches:
-        selected = direct_matches
+        # Skills-list mentions can corroborate demonstrated evidence, but cannot
+        # establish a direct match on their own.
+        selected = direct_matches + skills_only_matches
         match_type = MatchType.DIRECT
         confidence = 0.95
         explanation = (
