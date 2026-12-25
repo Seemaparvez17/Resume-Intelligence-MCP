@@ -1,4 +1,3 @@
-
 """Extract and organize evidence from PDF resumes."""
 
 import re
