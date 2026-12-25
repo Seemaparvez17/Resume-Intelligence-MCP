@@ -1,0 +1,30 @@
+
+HPE Labs - AI Enablement Intern
+
+ROLE OVERVIEW
+Join the AI Enablement team to turn promising AI research and prototypes into dependable, reusable capabilities for enterprise adoption.
+
+WHAT YOU'LL DO
+- Explore emerging AI technologies against business challenges and user needs.
+- Build working solutions using LLMs, generative AI, agentic systems, and machine learning.
+- Address integration, evaluation, guardrails, security, reliability, and operational requirements.
+- Work across problem framing, experimentation, solution design, evaluation, implementation, and operationalization.
+- Create reusable components, tools, reference implementations, and patterns.
+- Collaborate with researchers, engineers, product teams, and business stakeholders.
+- Explain approaches, findings, tradeoffs, and recommendations.
+
+EDUCATION & EXPERIENCE
+- Pursuing a Master's or PhD in Computer Science, Computer Engineering, Electrical Engineering, Data Science, AI, or a related field.
+- Applied AI/ML or software engineering experience through research, projects, open-source contributions, internships, or professional work.
+- Experience building AI/ML applications, systems, or prototypes.
+- Ability to evaluate and explain technical work.
+
+KNOWLEDGE & SKILLS
+- Strong fundamentals in AI/ML, data science, or software engineering.
+- Familiarity with LLMs, generative AI, agentic AI, and related tools and frameworks.
+- Python proficiency and experience with AI/ML frameworks.
+- Ability to design experiments, analyze results, and iterate.
+- Interest in production-quality AI capabilities.
+- Familiarity with AI evaluation, responsible AI, guardrails, security, and data privacy.
+- Strong problem-solving and communication skills.
+- Ability to collaborate across technical and business backgrounds.
