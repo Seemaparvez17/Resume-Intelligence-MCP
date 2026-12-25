@@ -29,6 +29,9 @@ dev = [
 [project.scripts]
 resume-intelligence-mcp = "resume_intelligence.server:run"
 
+[project.urls]
+Repository = "https://github.com/Seemaparvez17/Resume-Intelligence-MCP"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/resume_intelligence"]
 
