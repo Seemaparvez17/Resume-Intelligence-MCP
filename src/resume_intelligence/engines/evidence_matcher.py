@@ -92,7 +92,7 @@ def collect_resume_evidence(resume: ResumeProfile) -> list[tuple[str, str]]:
 
 def _tokens(text: str) -> set[str]:
     return {
-        token for token in re.findall(r"[a-z0-9+#.-]+", normalize(text))
+        token for token in re.findall(r"[a-z0-9+#]+", normalize(text))
         if len(token) > 2 and token not in STOPWORDS
     }
 
