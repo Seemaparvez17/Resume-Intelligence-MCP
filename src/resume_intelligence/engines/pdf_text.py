@@ -14,6 +14,7 @@ from dataclasses import dataclass
 
 import pymupdf
 
+from resume_intelligence.engines.dates import DATE_POINT, DATE_RANGE
 from resume_intelligence.engines.resume_sections import normalize_heading
 
 logger = logging.getLogger(__name__)
@@ -40,6 +41,7 @@ class _Fragment:
     text: str
     size: float
     bold: bool
+    ends_bold: bool = False  # A bold label may lead into regular text.
 
     @property
     def style(self) -> tuple[float, bool, bool]:
@@ -49,6 +51,8 @@ class _Fragment:
 @dataclass
 class _Row(_Fragment):
     multi: bool = False  # Built from fragments separated by a wide gap.
+    gap: tuple[float, float] | None = None  # Where the last wide gap starts and ends.
+    left_ends_bold: bool = False  # Whether the text before that gap ends in bold.
 
 
 def _page_fragments(page: pymupdf.Page) -> list[_Fragment]:
@@ -70,8 +74,9 @@ def _page_fragments(page: pymupdf.Page) -> list[_Fragment]:
                 if current is not None and x0 - current.x1 < span["size"] * 1.5:
                     current.text += text
                     current.x1, current.y1 = x1, max(current.y1, y1)
+                    current.ends_bold = bold
                 else:
-                    current = _Fragment(x0, y0, x1, y1, text, span["size"], bold)
+                    current = _Fragment(x0, y0, x1, y1, text, span["size"], bold, bold)
                     fragments.append(current)
     for fragment in fragments:
         fragment.text = re.sub(r"\s+", " ", fragment.text).strip()
@@ -112,6 +117,7 @@ def _find_gutter(fragments: list[_Fragment], width: float) -> float | None:
 def _rows(fragments: list[_Fragment]) -> list[_Row]:
     """Combine fragments that sit on the same visual line."""
     rows: list[_Row] = []
+    margin = max((fragment.x1 for fragment in fragments), default=0.0)
     for fragment in sorted(fragments, key=lambda f: ((f.y0 + f.y1) / 2, f.x0)):
         middle = (fragment.y0 + fragment.y1) / 2
         row = rows[-1] if rows else None
@@ -123,15 +129,38 @@ def _rows(fragments: list[_Fragment]) -> list[_Row]:
         first, second = (row, fragment) if row.x0 <= fragment.x0 else (fragment, row)
         gap = second.x0 - first.x1
         bullet = bool(_BULLET_ONLY.match(first.text))
-        wide = gap > fragment.size * 1.5 and not bullet
+        # A long title can almost touch the date set against the right margin.
+        tab_stop = margin - second.x1 < 2 and gap > fragment.size * 0.25 and _is_date(second.text)
+        wide = (gap > fragment.size * 1.5 or tab_stop) and not bullet
         separator = "\t" if wide else ("" if gap < fragment.size * 0.1 else " ")
         lead = second if bullet else first
         rows[-1] = _Row(
             first.x0, min(row.y0, fragment.y0), max(row.x1, fragment.x1),
             max(row.y1, fragment.y1), first.text + separator + second.text,
-            lead.size, lead.bold, row.multi or wide,
+            lead.size, lead.bold, second.ends_bold, row.multi or wide,
+            (first.x1, second.x0) if wide else row.gap,
+            first.ends_bold if wide else row.left_ends_bold,
         )
     return rows
+
+
+def _is_date(text: str) -> bool:
+    return bool(DATE_RANGE.fullmatch(text) or DATE_POINT.fullmatch(text))
+
+
+def _wraps_beside_date(row: _Row, previous: _Row) -> bool:
+    """Tell whether a row continues text that ran into a right-aligned date."""
+    if previous.gap is None or not _is_date(previous.text.rsplit("\t", 1)[-1]):
+        return False
+    first_word = row.text.split()[0]
+    word_width = (row.x1 - row.x0) * (len(first_word) + 1) / max(len(row.text), 1)
+    text_end, date_start = previous.gap
+    return (
+        abs(row.x0 - previous.x0) < 3
+        and abs(row.size - previous.size) < 0.5
+        and row.bold == previous.left_ends_bold
+        and text_end + word_width + 1.5 * row.size > date_start
+    )
 
 
 def _heading_styles(rows: list[_Row]) -> set[tuple[float, bool, bool]]:
@@ -167,6 +196,7 @@ def _render(
     lines: list[str] = []
     previous: _Row | None = None
     bullet_x: float | None = None
+    beside_date = False  # The current line ends in a date that wrapped text goes before.
     for row in rows:
         text = row.text
         glyph = bool(_BULLET_START.match(text))
@@ -181,18 +211,24 @@ def _render(
 
         joins = False
         if previous is not None and not (spaced or glyph or heading or row.multi):
-            if not previous.multi and not normalize_heading(text):
+            if previous.multi:
+                joins = beside_date = (
+                    not normalize_heading(text) and _wraps_beside_date(row, previous)
+                )
+            elif not normalize_heading(text):
                 first_word = text.split()[0]
                 word_width = (row.x1 - row.x0) * (len(first_word) + 1) / max(len(text), 1)
                 full = right - left > 120 and previous.x1 + word_width > right - 1
                 sentence_end = previous.text.endswith((".", "!", "?")) and text[0].isupper()
-                aligned = abs(row.x0 - previous.x0) < 3 and row.bold == previous.bold
+                aligned = abs(row.x0 - previous.x0) < 3 and row.bold == previous.ends_bold
                 hanging = bullet_x is not None and row.x0 > bullet_x + 3
                 joins = hanging or (aligned and full and not sentence_end)
         if joins:
-            hyphenated = lines[-1].endswith("-") and text[0].islower()
-            lines[-1] += text if hyphenated else f" {text}"
+            line, tab, date = lines[-1].rpartition("\t") if beside_date else (lines[-1], "", "")
+            hyphenated = line.endswith("-") and text[0].islower()
+            lines[-1] = line + (text if hyphenated else f" {text}") + tab + date
         else:
+            beside_date = False
             if glyph:
                 bullet_x = row.x0
                 text = "• " + _BULLET_START.sub("", text)

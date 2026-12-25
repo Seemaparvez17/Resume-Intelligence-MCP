@@ -26,7 +26,7 @@ class Term:
 _CASE_SENSITIVE = {
     "Go", "R", "C", "Rust", "Swift", "React", "Spark", "Excel", "Chef", "Puppet", "Julia",
     "Dart", "Ray", "Flask", "Express", "Snowflake", "Tableau", "Looker", "Lambda", "Jenkins",
-    "Angular", "Airflow", "Agile", "Ruby", "Rails", "Triton", "Pandas", "Scala", "REST",
+    "Angular", "Airflow", "Agile", "Ruby", "Rails", "Triton", "Scala", "REST",
 }
 
 # The first six entries keep the order that existing clients see in ``keywords``.
@@ -96,7 +96,7 @@ TERMS: dict[str, tuple[str, ...]] = {
         "deep learning frameworks",
     ),
     "scikit-learn": ("sklearn", "scikit learn"),
-    "pandas": ("Pandas",),
+    "pandas": (),
     "numpy": (),
     "jax": (),
     "xgboost": (),
@@ -123,7 +123,9 @@ TERMS: dict[str, tuple[str, ...]] = {
     "data analysis": ("data analytics", "analyzing data", "analyzed data"),
     "data visualization": ("data visualisation",),
     "data pipelines": ("data pipeline", "etl", "elt", "etl pipelines", "data engineering"),
-    "data privacy": ("gdpr", "hipaa"),
+    "data privacy": (
+        "gdpr", "hipaa", "information privacy", "data protection", "privacy-preserving",
+    ),
     "spark": ("apache spark", "pyspark", "Spark"),
     "kafka": ("apache kafka",),
     "airflow": ("apache airflow", "Airflow"),
@@ -221,7 +223,7 @@ TERMS: dict[str, tuple[str, ...]] = {
     "agile": ("Agile", "agile methodologies", "scrum", "kanban"),
     "jira": (),
     # Security
-    "cybersecurity": ("cyber security", "information security", "infosec"),
+    "cybersecurity": ("cyber security", "information security", "infosec", "network security"),
     "penetration testing": ("pen testing", "pentesting"),
     "threat modeling": ("threat modelling", "threat model"),
     "siem": ("splunk",),
@@ -310,12 +312,29 @@ RELATED: dict[str, tuple[str, ...]] = {
     "git": ("github", "gitlab", "github actions"),
     "agile": ("sprint", "sprints", "jira"),
     "unit testing": ("test coverage", "pytest", "junit"),
-    "cybersecurity": ("intrusion detection", "threat detection", "security alerts", "siem"),
+    "cybersecurity": (
+        "intrusion detection", "threat detection", "security alerts", "siem",
+        "security operations",
+    ),
     "mentoring": ("supervised", "tutored", "teaching assistant"),
     "data privacy": ("de-identified", "anonymized", "privacy"),
     "responsible ai": ("bias evaluation", "fairness", "policy enforcement"),
     "retrieval-augmented generation": ("vector database", "semantic search"),
     "vector databases": ("semantic search", "embeddings index"),
+}
+
+# Named languages, libraries, and products, as opposed to concepts such as "deep learning".
+_TOOLS = frozenset("""
+    pytorch tensorflow python android java javascript typescript c++ c# go rust ruby php scala
+    kotlin swift r matlab julia dart bash sql html css scikit-learn pandas numpy jax xgboost
+    langchain spark kafka airflow hadoop dbt snowflake databricks bigquery redshift tableau excel
+    postgresql mysql mongodb redis cassandra dynamodb elasticsearch aws sagemaker gcp azure docker
+    kubernetes helm terraform ansible jenkins git linux prometheus grafana datadog react angular
+    vue next.js node.js express django flask fastapi .net graphql grpc jira salesforce sap figma
+    autocad solidworks
+""".split()) | {
+    "ruby on rails", "hugging face", "power bi", "sql server", "oracle database",
+    "github actions", "gitlab ci", "spring boot",
 }
 
 # Retained for callers that import the original concept map.
@@ -402,3 +421,9 @@ def find_terms(text: str) -> list[Term]:
             chosen.append(candidate)
     chosen.sort(key=lambda term: term.start)
     return chosen
+
+
+def find_tools(text: str) -> list[str]:
+    """List the languages, libraries, and products a text names, as it writes them."""
+    found = {term.name: text[term.start : term.end] for term in reversed(find_terms(text))}
+    return [written for name, written in reversed(found.items()) if name in _TOOLS]

@@ -82,6 +82,26 @@ _OPEN_LIST = re.compile(
     re.IGNORECASE,
 )
 _RELEVANT = re.compile(r"\b(?:relevant|related|similar)\b", re.IGNORECASE)
+# "through research, projects, or internships" lists settings, any of which will do.
+_SETTING = (
+    r"(?:(?:academic|applied|industry|personal|open[- ]source|professional|prior|course|class|"
+    r"volunteer|hands-on|other|your|relevant|side) )*"
+    r"(?:research|projects?|contributions?|internships?|coursework|work|employment|jobs?|"
+    r"experience|hackathons?|competitions?|studies|roles?)"
+)
+_SETTINGS = re.compile(
+    rf"\b(?:through|via|from|gained in|whether in) {_SETTING}(?:, {_SETTING})*,? or {_SETTING}\b",
+    re.IGNORECASE,
+)
+# "applications, systems, or prototypes" lists things to build, any of which will do.
+_PRODUCT = (
+    r"(?:applications?|apps?|systems?|prototypes?|solutions?|products?|tools?|models?|services?|"
+    r"platforms?|features?)"
+)
+_PRODUCTS = re.compile(rf"\b{_PRODUCT}(?:, {_PRODUCT})*,? or {_PRODUCT}\b", re.IGNORECASE)
+# In a list of topics, "security" on its own means security of software and data.
+_SECURITY_TOPIC = re.compile(r"(?<=, )(?:and )?(?P<topic>security)(?=,|\.?$)", re.IGNORECASE)
+_ENROLLED = re.compile(r"\b(?:currently )?(?:pursuing|enrolled(?: in)?)\b", re.IGNORECASE)
 _CERTIFICATION = re.compile(r"\bcertifi(?:ed|cations?)\b", re.IGNORECASE)
 _SEPARATOR = re.compile(r"^[\s,/()&]*(?:and/or|or|and)?[\s,(]*(?:a |an |the )?$", re.IGNORECASE)
 _PROPER = re.compile(
@@ -243,6 +263,9 @@ def _requirement_terms(requirement: JobRequirement, text: str) -> list[Term]:
     def is_free(start: int, end: int) -> bool:
         return all(end <= term.start or start >= term.end for term in terms)
 
+    topic = _SECURITY_TOPIC.search(text)
+    if topic and terms and is_free(*topic.span("topic")):
+        terms.append(Term("cybersecurity", *topic.span("topic")))
     words = re.findall(r"[A-Za-z][\w'-]*", text)
     title_case = sum(word[0].isupper() for word in words) > 0.6 * len(words)
     if not title_case:
@@ -640,12 +663,17 @@ def _build_match(
     for item, hits in ranked:
         level = max(hit.level for hit in hits)
         terms = list(dict.fromkeys(hit.term for hit in hits))
-        verb = {
-            _Level.DEMONSTRATED: "Demonstrates",
-            _Level.RELATED: "Relates to",
-            _Level.CLAIMED: "Mentions",
-            _Level.NONE: "Mentions",
-        }[level]
+        # One statement can demonstrate one skill and only relate to another.
+        clauses = []
+        for verb, levels_named in (
+            ("demonstrates", {_Level.DEMONSTRATED}),
+            ("relates to", {_Level.RELATED}),
+            ("mentions", {_Level.CLAIMED, _Level.NONE}),
+        ):
+            named = list(dict.fromkeys(hit.term for hit in hits if hit.level in levels_named))
+            if named:
+                clauses.append(f"{verb} {', '.join(named)}")
+        detail = "; ".join(clauses)
         traces.append(
             EvidenceTrace(
                 text=item.text,
@@ -654,7 +682,7 @@ def _build_match(
                 match_type=match_type,
                 strength=strengths[level],
                 matched_terms=terms,
-                explanation=f"{verb} {', '.join(terms)}.",
+                explanation=f"{detail[0].upper()}{detail[1:]}.",
             )
         )
     return EvidenceMatch(
@@ -686,6 +714,12 @@ def match_requirement(
     if degree is not None:
         blank = " " * (degree.end - degree.start)
         skills_text = text[: degree.start] + blank + text[degree.end :]
+        if degree.pursuing:  # Enrollment is checked together with the degree.
+            skills_text = _ENROLLED.sub(lambda match: " " * len(match[0]), skills_text)
+    for pattern in (_SETTINGS, _PRODUCTS):
+        if (listed := pattern.search(skills_text)) and find_terms(skills_text[: listed.start()]):
+            blank = " " * (listed.end() - listed.start())
+            skills_text = skills_text[: listed.start()] + blank + skills_text[listed.end() :]
     terms = [] if _LOGISTICS.search(text) else _requirement_terms(requirement, skills_text)
     groups = _group_alternatives(skills_text, terms)
 

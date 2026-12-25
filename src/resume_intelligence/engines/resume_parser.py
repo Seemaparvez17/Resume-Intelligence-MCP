@@ -11,7 +11,7 @@ from resume_intelligence.engines.resume_sections import (
     clean_heading,
     normalize_heading,
 )
-from resume_intelligence.engines.taxonomy import find_terms
+from resume_intelligence.engines.taxonomy import find_terms, find_tools
 from resume_intelligence.models.resume import (
     Certification,
     Education,
@@ -86,6 +86,18 @@ _VENUE = re.compile(
     r"\b(?:proceedings|proc|conference|journal|transactions|workshop|symposium|letters|arxiv|"
     r"ieee|acm|springer|elsevier|neurips|icml|iclr|acl|emnlp|cvpr|usenix|preprint|review|"
     r"submitted|accepted|press|doi|vol)\b",
+    re.IGNORECASE,
+)
+_STATUS = re.compile(
+    r"^(?:submitted|accepted|published|presented|under review|in review|in press|in preparation|"
+    r"to appear|forthcoming|manuscript)\b",
+    re.IGNORECASE,
+)
+_PRESENTATION = re.compile(
+    r"[{(\[]\s*(poster|oral|talk|demo|abstract)(?: presentation)?\s*[})\]]", re.IGNORECASE
+)
+_URL = re.compile(
+    r"^(?:https?://|www\.)\S+$|^(?:[\w-]+\.)+[a-z]{2,}/\S+$|^(?:[\w-]+\.)+(?:com|org|io|dev|net|ai)$",
     re.IGNORECASE,
 )
 _LABELLED = re.compile(r"^([^:,(]{2,40}):\s+(.+)$")
@@ -315,6 +327,11 @@ def _entries(lines: list[_Line], *, projects: bool = False) -> list[_Entry]:
 
 
 def _strip_date(text: str) -> tuple[str, str | None, str | None]:
+    # A date in its own column is the entry's date; "Expo 2026" beside it is a name.
+    name, tab, cell = text.rpartition("\t")
+    in_cell = find_date(cell) if tab else None
+    if in_cell and in_cell[0] == cell.strip() and name.strip():
+        return re.sub(r"[\s,|(–—-]+$", "", name).strip(), in_cell[1], in_cell[2]
     found = find_date(text)
     if not found:
         return text, None, None
@@ -426,10 +443,14 @@ def _parse_projects(entries: list[_Entry]) -> list[Project]:
         for line in entry.header[1:]:
             _, start, end = _strip_date(line)
         technologies: list[str] = []
+        url = None
         parts = [part.strip() for part in re.split(r"\t|\s*\|\s*", title) if part.strip()]
         if len(parts) > 1:
             kept = [parts[0]]
             for part in parts[1:]:
+                if _URL.match(part):
+                    url = url or part
+                    continue
                 items = _split_list(part)
                 known = sum(bool(find_terms(item)) for item in items)
                 if known * 2 >= len(items):
@@ -443,6 +464,8 @@ def _parse_projects(entries: list[_Entry]) -> list[Project]:
         description = " ".join(entry.body)
         if not title:
             title = entry.body[0]
+        if not technologies:
+            technologies = find_tools("\n".join([title, *entry.body]))
         projects.append(
             Project(
                 title=title,
@@ -450,15 +473,37 @@ def _parse_projects(entries: list[_Entry]) -> list[Project]:
                 technologies=technologies,
                 highlights=entry.body,
                 date=" – ".join(value for value in (start, end) if value) or None,
+                url=url,
             )
         )
     return projects
 
 
-def _publication_groups(lines: list[_Line]) -> list[str]:
+def _is_publication_note(line: _Line, citation: str, citation_bullet: bool) -> bool:
+    """Tell a remark about the paper above apart from another paper."""
+    if not citation or not line.bullet or re.search(r"[“\"]", line.text):
+        return False
+    listed = bool(find_date(citation) or _VENUE.search(citation)) and len(citation.split()) >= 6
+    if not listed:
+        return False
+    if _STATUS.match(line.text) and len(line.text.split()) <= 14:
+        return True
+    return (
+        not citation_bullet and line.text.endswith(".")
+        and not find_date(line.text) and not _VENUE.search(line.text)
+    )
+
+
+def _publication_groups(lines: list[_Line]) -> list[tuple[str, list[str]]]:
+    """Group lines into citations, each with the remarks listed under it."""
     groups: list[str] = []
+    notes: list[list[str]] = []
+    bulleted = False
     for line in lines:
         previous = groups[-1] if groups else ""
+        if _is_publication_note(line, previous, bulleted):
+            notes[-1].append(line.text)
+            continue
         completes = bool(previous) and not (line.bullet or line.spaced) and not find_date(previous)
         details = bool(
             find_date(line.text) or _VENUE.search(line.text) or "et al" in line.text
@@ -467,10 +512,29 @@ def _publication_groups(lines: list[_Line]) -> list[str]:
             groups[-1] = f"{previous.rstrip('.')}. {line.text}"
         else:
             groups.append(line.text)
-    return [group.replace("\t", " ") for group in groups]
+            notes.append([])
+            bulleted = line.bullet
+    return list(zip(groups, notes, strict=True))
 
 
-def _parse_publication(text: str) -> Publication:
+def _parse_publication(citation: str, notes: list[str]) -> Publication:
+    """Separate the title, venue, date, and status of one publication."""
+    found = find_date(citation)
+    name, start, end = _strip_date(citation) if "\t" in citation else (citation, None, None)
+    kind = _PRESENTATION.search(name)
+    if kind:
+        name = f"{name[:kind.start()].rstrip()}{name[kind.end():]}"
+    publication = _parse_citation(name.replace("\t", " "), dated=bool(end))
+    publication.date = end or (found[2] if found else None)
+    statuses = [kind[1].capitalize()] if kind else []
+    statuses += [note for note in notes if _STATUS.match(note)]
+    publication.status = " ".join(statuses) or None
+    if notes or citation != name:
+        publication.description = " | ".join([re.sub(r"\s*\t\s*", " | ", citation), *notes])
+    return publication
+
+
+def _parse_citation(text: str, *, dated: bool = False) -> Publication:
     quoted = re.search(r"[“\"](.{8,}?)[,.]?[”\"]", text)
     apa = re.match(
         r"(?P<who>.+?)\s*\((?P<year>\d{4})[^)]*\)\.\s*(?P<title>[^.]+)\.\s*(?P<at>.+)", text
@@ -500,7 +564,9 @@ def _parse_publication(text: str) -> Publication:
     # "Title, Venue 2026" or "Title. Venue, 2026".
     for separator in (". ", ", ", " - ", " – "):
         title, found, venue = text.partition(separator)
-        if found and len(title.split()) >= 3 and (_VENUE.search(venue) or find_date(venue)):
+        if found and len(title.split()) >= 3 and (
+            dated or _VENUE.search(venue) or find_date(venue)
+        ):
             return Publication(title=title, venue=venue.strip(" ."), description=text)
     return Publication(title=text)
 
@@ -526,11 +592,12 @@ def _parse_education(lines: list[_Line]) -> tuple[list[Education], list[_Entry]]
     education = []
     for entry in entries:
         degree_text = institution = ""
-        graduation = None
+        start = graduation = None
         details = []
         for line in entry.header:
-            text, _, end = _strip_date(line)
-            graduation = graduation or end
+            text, line_start, end = _strip_date(line)
+            if end and not graduation:
+                start, graduation = line_start, end
             for piece in re.split(r"\t+|\s*\|\s*|\s+[–—-]\s+", text):
                 piece = piece.strip(" ,;")
                 if not piece:
@@ -563,13 +630,15 @@ def _parse_education(lines: list[_Line]) -> tuple[list[Education], list[_Entry]]
         )
         if not subject:
             subject = re.search(r"\bin\s+([A-Z][^,(|]+)", degree_text) or re.search(
-                r"^(?:Ph\.?D|[BM]\.?(?:S|A|Sc|Eng|Tech|E))\.?\s+([A-Z][^,(|]+)", degree_text
+                r"^(?:Ph\.?D|[BM]\.?(?:S|A|Sc|Eng|Tech|E))\.?,?\s+([A-Z][^,(|]+)",
+                degree_text,
             )
         education.append(
             Education(
                 degree=degree_text or "Unspecified degree",
                 institution=institution,
                 field_of_study=subject[1].strip() if subject else None,
+                start_date=start,
                 graduation_date=graduation,
                 details=details,
             )
@@ -585,7 +654,9 @@ def _parse_skills(lines: list[_Line]) -> tuple[list[Skill], list[str]]:
         labelled = _LABELLED.match(line.text)
         category, content = (labelled[1].strip(), labelled[2]) if labelled else (None, line.text)
         items = _split_list(content)
-        prose = any(len(item.split()) > 6 for item in items) or (
+        long_items = sum(len(item.split()) > 6 for item in items)
+        # One long entry does not turn a labelled list into prose.
+        prose = long_items > (len(items) / 4 if labelled else 0) or (
             content.endswith(".") and len(content.split()) > 8
         )
         if prose:
@@ -641,10 +712,11 @@ def parse_resume_text(text: str) -> ResumeProfile:
                 label = position.label if position else entry.header_text
                 record_entries([entry], name, [label])
         elif name == "publications":
-            for citation in _publication_groups(lines):
-                publication = _parse_publication(citation)
+            for citation, notes in _publication_groups(lines):
+                publication = _parse_publication(citation, notes)
                 profile.publications.append(publication)
-                record(citation, name, publication.title)
+                for statement in (citation, *notes):
+                    record(statement, name, publication.title)
         elif name == "education":
             education, entries = _parse_education(lines)
             profile.education.extend(education)

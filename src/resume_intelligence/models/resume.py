@@ -32,6 +32,7 @@ class Project(BaseModel):
         default_factory=list, description="Individual statements that make up the description."
     )
     date: str | None = None
+    url: str | None = None
 
 
 class Publication(BaseModel):
@@ -41,6 +42,11 @@ class Publication(BaseModel):
     venue: str | None = None
     description: str | None = None
     authorship: str | None = None
+    date: str | None = None
+    status: str | None = Field(
+        default=None,
+        description="Status as the resume words it, such as 'Submitted to ...' or 'Poster'.",
+    )
 
 
 class WorkExperience(BaseModel):
@@ -66,6 +72,7 @@ class Education(BaseModel):
     degree: str
     institution: str = Field(default="", description="Empty when it could not be identified.")
     field_of_study: str | None = None
+    start_date: str | None = None
     graduation_date: str | None = None
     details: list[str] = Field(default_factory=list)
 
