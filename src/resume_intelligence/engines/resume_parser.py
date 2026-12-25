@@ -4,7 +4,7 @@
 import re
 from pathlib import Path
 
-import fitz
+import pymupdf
 
 from resume_intelligence.models.resume import (
     Project,
@@ -46,14 +46,14 @@ def extract_pdf_text(file_path: str | Path) -> str:
     """Extract selectable text from a PDF resume."""
     path = Path(file_path)
 
-    if not path.exists():
-        raise FileNotFoundError(f"Resume file not found: {path}")
-
     if path.suffix.lower() != ".pdf":
         raise ValueError("Only PDF files are supported.")
 
+    if not path.exists():
+        raise FileNotFoundError(f"Resume file not found: {path}")
+
     try:
-        with fitz.open(path) as document:
+        with pymupdf.open(path) as document:
             pages = [page.get_text("text") for page in document]
     except Exception as exc:
         raise ValueError(f"Could not read PDF: {exc}") from exc
@@ -124,10 +124,7 @@ def parse_resume_text(text: str) -> ResumeProfile:
 
         for line in project_lines:
             profile.additional_evidence.append(
-                ResumeEvidence(
-                    text=line,
-                    source_section="projects",
-                )
+                ResumeEvidence(text=line, source_section="projects")
             )
 
     for section in (
@@ -138,10 +135,7 @@ def parse_resume_text(text: str) -> ResumeProfile:
     ):
         for line in sections.get(section, []):
             profile.additional_evidence.append(
-                ResumeEvidence(
-                    text=line,
-                    source_section=section,
-                )
+                ResumeEvidence(text=line, source_section=section)
             )
 
     return profile
