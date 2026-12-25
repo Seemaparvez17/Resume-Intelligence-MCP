@@ -234,3 +234,21 @@ def test_compound_requirement_is_direct_when_all_terms_have_substantive_evidence
     result = match_requirement(requirement, resume)
 
     assert result.match_type == MatchType.DIRECT
+
+
+def test_partial_matching_ignores_trailing_punctuation():
+    resume = ResumeProfile(
+        projects=[
+            Project(
+                title="Cloud project",
+                description="Worked on cloud infrastructure.",
+            )
+        ]
+    )
+    result = match_requirement(
+        make_requirement("Experience with cloud infrastructure deployment"),
+        resume,
+    )
+
+    assert result.match_type == MatchType.PARTIAL
+    assert result.evidence
