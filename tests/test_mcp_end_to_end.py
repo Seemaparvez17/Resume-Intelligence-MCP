@@ -22,6 +22,7 @@ FIXTURES = ROOT / "tests" / "fixtures" / "resumes"
 SERVER = [sys.executable, "-m", "resume_intelligence.server"]
 HOSTED_TOOLS = {
     "analyze_resume", "analyze_resume_pdf", "compare_resume_versions", "analyze_structured_resume",
+    "check_missing_skills",
 }
 RESUME = "Jane Doe\n\nSKILLS\nPython\n\nPROJECTS\nReport Bot\n- Wrote Python scripts with Docker\n"
 
@@ -91,8 +92,13 @@ def test_every_tool_is_described(connect):
     assert HOSTED_TOOLS <= tools.keys()
     for tool in tools.values():
         assert tool.description
-        assert {"job_description", "job_title"} <= set(tool.inputSchema["required"])
-        assert "matches" in tool.outputSchema["properties"]
+        if tool.name == "check_missing_skills":
+            assert set(tool.inputSchema["required"]) == {"resume_text", "missing_skills"}
+            assert "results" in tool.outputSchema["properties"]
+            assert "$ref" not in str(tool.inputSchema) + str(tool.outputSchema)
+        else:
+            assert {"job_description", "job_title"} <= set(tool.inputSchema["required"])
+            assert "matches" in tool.outputSchema["properties"]
         for name, schema in tool.inputSchema["properties"].items():
             assert schema.get("description") or name == "resume_data"
 
@@ -216,6 +222,30 @@ def test_structured_resume_reports_ignored_fields(connect):
         job_description="Requirements:\n- Python", job_title="Engineer",
     )
     assert "skills.level, experience" in report["warnings"][0]
+
+
+def test_missing_skills_are_checked_against_the_resume(connect):
+    arguments = {
+        "resume_text": RESUME, "missing_skills": ["Containers", "Office automation", "Kubernetes"],
+        "job_description": "Requirements:\n- Experience with containers",
+    }
+    report = call(connect, "check_missing_skills", **arguments)
+    assert report["safe_to_add"] == ["Containers"]
+    assert report["leave_out"] == ["Office automation", "Kubernetes"]
+    assert report["results"][0]["job_context"] == "Experience with containers"
+
+    quote = "Wrote Python scripts with Docker"
+    report = call(connect, "check_missing_skills", **arguments, proposed_evidence=[
+        {"skill": "Office automation", "quote": quote}, {"skill": "Kubernetes", "quote": quote},
+    ])
+    assert report["ask_candidate"] == ["Office automation"]
+    assert report["leave_out"] == ["Kubernetes"]
+    assert len(report["rejected_quotes"]) == 1
+
+
+def test_missing_skills_need_at_least_one_skill(connect):
+    with pytest.raises(ToolError, match="missing_skills is empty"):
+        call(connect, "check_missing_skills", resume_text=RESUME, missing_skills=[" "])
 
 
 def test_invalid_structured_resume_is_explained(connect):

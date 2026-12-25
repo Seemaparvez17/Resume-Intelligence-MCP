@@ -154,3 +154,19 @@ def test_degree_in_progress_is_not_a_completed_degree():
 
     assert match("PhD in Computer Science", resume).match_type.value == "partial"
     assert match("Pursuing a PhD in Computer Science", resume).match_type.value == "direct"
+
+
+def test_related_skills_are_found_in_every_spelling():
+    resume = parse_resume_text("""
+PROJECTS
+Booking Service
+- Built a REST API for hotel bookings
+- Drew threat models before each release
+- Explainable AI is planned for the next version
+""")
+
+    # "REST API" has to count wherever the vocabulary says "rest apis".
+    assert match("Experience with software engineering", resume).match_type.value == "semantic"
+    assert match("Experience with threat modeling", resume).match_type.value == "direct"
+    # A plan is not experience.
+    assert match("Experience with explainable AI", resume).match_type.value == "no_evidence"

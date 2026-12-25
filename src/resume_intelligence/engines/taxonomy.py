@@ -6,6 +6,10 @@ Two relationships are kept strictly apart:
   the skill itself.
 * ``related`` entries are evidence that suggests the skill without naming it
   ("multi-agent" for agentic AI). They never count as more than a semantic match.
+
+``KINDS`` marks the related entries that are cases of the skill by definition: PyTorch is an
+AI/ML framework, and an A/B test is a designed experiment. Matching still reports them as
+semantic, because the resume does not use the job's word.
 """
 
 import re
@@ -48,7 +52,7 @@ TERMS: dict[str, tuple[str, ...]] = {
     "controlled experiments": ("controlled experiment",),
     "experiment design": (
         "experimental design", "design experiments", "designed experiments",
-        "designing experiments", "designing controlled experiments",
+        "designing experiments", "designing controlled experiments", "experimentation",
     ),
     "language models": (
         "llm", "llms", "large language model", "large language models", "language model",
@@ -115,14 +119,24 @@ TERMS: dict[str, tuple[str, ...]] = {
     "ai guardrails": ("guardrails", "guardrail"),
     "responsible ai": ("ai ethics", "ai safety", "ai governance"),
     "model evaluation": ("ai evaluation", "llm evaluation", "evaluating models"),
-    "model deployment": ("deploying models", "deploy models", "model serving", "ml deployment"),
+    "model deployment": (
+        "deploying models", "deploy models", "model serving", "ml deployment", "ai deployment",
+        "ai operationalization", "ml operationalization", "model operationalization",
+        "model productionization",
+    ),
+    "explainable ai": (
+        "xai", "model explainability", "model interpretability", "interpretable machine learning",
+    ),
     "mlops": ("ml ops",),
     "feature stores": ("feature store",),
     "statistics": ("statistical analysis", "statistical modeling"),
     "a/b testing": ("ab testing", "a/b tests", "a/b test"),
-    "data analysis": ("data analytics", "analyzing data", "analyzed data"),
+    "data analysis": ("data analyst", "data analytics", "analyzing data", "analyzed data"),
     "data visualization": ("data visualisation",),
     "data pipelines": ("data pipeline", "etl", "elt", "etl pipelines", "data engineering"),
+    "data warehousing": ("data warehouse",),
+    "business intelligence": (),
+    "workflow orchestration": (),
     "data privacy": (
         "gdpr", "hipaa", "information privacy", "data protection", "privacy-preserving",
     ),
@@ -224,7 +238,9 @@ TERMS: dict[str, tuple[str, ...]] = {
     "jira": (),
     # Security
     "cybersecurity": ("cyber security", "information security", "infosec", "network security"),
-    "penetration testing": ("pen testing", "pentesting"),
+    "penetration testing": ("penetration test", "pen testing", "pentesting"),
+    "offensive security": ("ethical hacking", "red teaming"),
+    "incident response": ("incident handling",),
     "threat modeling": ("threat modelling", "threat model"),
     "siem": ("splunk",),
     "prompt injection": (),
@@ -304,7 +320,8 @@ RELATED: dict[str, tuple[str, ...]] = {
     "software engineering": (
         "backend developer", "backend engineer", "frontend developer", "frontend engineer",
         "full stack developer", "full-stack engineer", "machine learning engineer",
-        "data engineer", "web developer", "open source", "rest apis",
+        "data engineer", "web developer", "open source", "rest apis", "unit testing", "ci/cd",
+        "docker", "git",
     ),
     "backend development": ("rest apis", "microservices", "django", "flask", "spring boot"),
     "frontend development": ("react", "angular", "vue", "typescript", "css"),
@@ -318,9 +335,63 @@ RELATED: dict[str, tuple[str, ...]] = {
     ),
     "mentoring": ("supervised", "tutored", "teaching assistant"),
     "data privacy": ("de-identified", "anonymized", "privacy"),
-    "responsible ai": ("bias evaluation", "fairness", "policy enforcement"),
+    "responsible ai": (
+        "bias evaluation", "fairness", "policy enforcement", "explainable ai",
+        "human-in-the-loop",
+    ),
+    "incident response": ("incident report", "security alerts"),
     "retrieval-augmented generation": ("vector database", "semantic search"),
     "vector databases": ("semantic search", "embeddings index"),
+}
+
+# Evidence that is a case of the skill by definition, not merely a sign of it.
+KINDS: dict[str, tuple[str, ...]] = {
+    "artificial intelligence": (
+        "machine learning", "deep learning", "language models", "generative ai", "agentic ai",
+        "computer vision", "natural language processing", "reinforcement learning",
+        "ai agent", "scikit-learn", "pytorch", "tensorflow",
+    ),
+    "machine learning": (
+        "deep learning", "gradient boosting", "random forest", "xgboost", "reinforcement learning",
+    ),
+    "generative ai": (
+        "language models", "retrieval-augmented generation", "gpt", "stable diffusion",
+        "diffusion model",
+    ),
+    "agentic ai": ("ai agent",),
+    "computer vision": ("image segmentation", "image classification", "segment anything"),
+    "ai/ml frameworks": ("pytorch", "tensorflow", "scikit-learn", "jax", "hugging face"),
+    "ai security": ("prompt injection", "adversarial examples"),
+    "ai guardrails": ("prompt injection defense", "content filtering"),
+    "experiment design": (
+        "pre-registered", "controlled experiments", "a/b testing", "ablation study",
+        "ablation studies", "randomized trial",
+    ),
+    "experiment evaluation": (
+        "model evaluation", "benchmark", "error analysis", "a/b testing", "ablation study",
+        "ablation studies",
+    ),
+    "relational databases": ("postgresql", "mysql", "sql server", "mariadb", "sqlite"),
+    "nosql": ("mongodb", "dynamodb", "cassandra", "redis", "couchbase"),
+    "cloud platforms": ("aws", "gcp", "azure"),
+    "containers": ("docker", "kubernetes", "podman"),
+    "infrastructure as code": ("terraform",),
+    "ci/cd": ("github actions", "jenkins", "gitlab ci", "circleci"),
+    "observability": ("prometheus", "grafana", "datadog", "opentelemetry"),
+    "data visualization": ("tableau", "power bi", "matplotlib", "looker"),
+    "business intelligence": ("tableau", "power bi", "looker"),
+    "data warehousing": ("snowflake", "bigquery", "redshift"),
+    "workflow orchestration": ("airflow", "dagster", "prefect"),
+    "apis": ("rest apis", "graphql", "grpc"),
+    "offensive security": ("penetration testing",),
+    "cybersecurity": (
+        "penetration testing", "threat modeling", "incident response", "intrusion detection",
+        "malware analysis", "ai security",
+    ),
+    "software engineering": (
+        "backend developer", "backend engineer", "frontend developer", "frontend engineer",
+        "full stack developer", "full stack engineer", "web developer",
+    ),
 }
 
 # Named languages, libraries, and products, as opposed to concepts such as "deep learning".
@@ -356,6 +427,8 @@ def phrase_pattern(phrase: str) -> re.Pattern[str]:
         after = r"(?![A-Za-z0-9-])"
     elif phrase in {"java", "c++"}:
         after = r"(?![A-Za-z0-9+#])"
+    elif re.search(r"[ -].*[a-rt-z]$", phrase):
+        after = r"s?" + after  # "threat models" names the same thing as "threat model".
     return re.compile(before + body + after, 0 if case_sensitive else re.IGNORECASE)
 
 
@@ -387,8 +460,20 @@ def written_as(term: str, text: str) -> str:
 
 
 def related_for(term: str) -> tuple[str, ...]:
-    """Return phrases that suggest, but do not name, the skill."""
-    return RELATED.get(canonical_name(term) or term.lower(), ())
+    """Return phrases that suggest, but do not name, the skill, in every known spelling."""
+    name = canonical_name(term) or term.lower()
+    return _every_spelling((*RELATED.get(name, ()), *KINDS.get(name, ())))
+
+
+def kinds_of(term: str) -> tuple[str, ...]:
+    """Return phrases naming something that is a case of the skill by definition."""
+    return _every_spelling(KINDS.get(canonical_name(term) or term.lower(), ()))
+
+
+def _every_spelling(phrases: tuple[str, ...]) -> tuple[str, ...]:
+    # "Built a REST API" must count wherever "rest apis" is listed.
+    forms = (form for phrase in phrases for form in (phrase, *aliases_for(phrase)))
+    return tuple(dict.fromkeys(forms))
 
 
 @lru_cache(maxsize=1)

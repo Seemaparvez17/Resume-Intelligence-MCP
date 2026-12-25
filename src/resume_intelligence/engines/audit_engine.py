@@ -45,7 +45,7 @@ def _summarize(matches: list[EvidenceMatch]) -> AuditSummary:
     )
 
 
-def _profile_warnings(resume: ResumeProfile, label: str = "resume") -> list[str]:
+def profile_warnings(resume: ResumeProfile, label: str = "resume") -> list[str]:
     """Report signs that a resume was not read completely."""
     warnings = []
     if resume.name is None:
@@ -80,7 +80,7 @@ def generate_audit_report(
     """Generate a complete evidence-aware resume audit, from given matches if there are any."""
     if matches is None:
         matches = match_requirements(requirements, resume, today)
-    report_warnings = [*(warnings or []), *_profile_warnings(resume)]
+    report_warnings = [*(warnings or []), *profile_warnings(resume)]
 
     comparisons = []
     comparison_summary = None
@@ -92,7 +92,7 @@ def generate_audit_report(
             today=today,
         )
         comparison_summary = summarize_comparison(resume, tailored_resume, comparisons)
-        report_warnings.extend(_profile_warnings(tailored_resume, "tailored resume"))
+        report_warnings.extend(profile_warnings(tailored_resume, "tailored resume"))
 
     overlooked_evidence = []
     missing_evidence = []

@@ -16,15 +16,17 @@ from fastmcp.exceptions import ToolError
 from pydantic import Field, ValidationError, WithJsonSchema
 from starlette.applications import Starlette
 
-from resume_intelligence.engines.audit_engine import generate_audit_report
+from resume_intelligence.engines.audit_engine import generate_audit_report, profile_warnings
 from resume_intelligence.engines.requirement_extractor import extract_requirements
 from resume_intelligence.engines.resume_parser import (
     extract_pdf_text_from_bytes,
     parse_resume_text,
 )
+from resume_intelligence.engines.skill_gaps import check_skill_gaps
 from resume_intelligence.models.evidence import AuditReport
 from resume_intelligence.models.job import JobPosting, JobRequirement
 from resume_intelligence.models.resume import ResumeProfile
+from resume_intelligence.models.skill_gap import ProposedEvidence, SkillGapReport
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +36,9 @@ MAX_PDF_BYTES = 10 * 1024 * 1024
 MAX_REQUEST_BYTES = 32 * 1024 * 1024
 MAX_RESUME_CHARS = 200_000
 MAX_JOB_CHARS = 100_000
+MAX_SKILLS = 50
+MAX_SKILL_CHARS = 200
+MAX_QUOTE_CHARS = 2_000
 
 
 class InvalidInputError(ToolError, ValueError):
@@ -178,7 +183,10 @@ mcp = FastMCP(
         "compares original and tailored resumes, and produces "
         "explainable audit reports. Never invent candidate qualifications. "
         "Requirements reported without evidence are not proven gaps: ask the candidate. "
-        "Quote evidence_traces when explaining a match, and pass on any warnings."
+        "Quote evidence_traces when explaining a match, and pass on any warnings. "
+        "When another service lists skills missing from a resume, use check_missing_skills "
+        "before believing the list or adding the skills. After rewording a resume, use "
+        "compare_resume_versions to check that no new claims were introduced."
     ),
     # Unexpected errors must not reveal file paths or resume content.
     mask_error_details=True,
@@ -291,6 +299,72 @@ def analyze_structured_resume(
         "analyze_structured_resume", resume, job_description, job_title, company,
         warnings=warnings,
     )
+
+
+@mcp.tool(output_schema=_inline_schema(SkillGapReport), annotations=_READ_ONLY)
+def check_missing_skills(
+    resume_text: ResumeText,
+    missing_skills: Annotated[
+        list[str],
+        Field(description=(
+            "Skills or keywords another tool says are not on the resume, one per item, "
+            f"written as that tool writes them. At most {MAX_SKILLS}."
+        )),
+    ],
+    job_description: Annotated[
+        str | None,
+        Field(description="Full text of the job posting, to show what it says about each skill."),
+    ] = None,
+    proposed_evidence: Annotated[
+        list[ProposedEvidence] | None,
+        # Clients that cannot follow references need the item schema in place.
+        WithJsonSchema({
+            "description": (
+                "Optional second step: exact resume quotes you believe show a skill that came "
+                "back as not_found or partly_supported."
+            ),
+            "anyOf": [
+                {"type": "array", "items": _inline_schema(ProposedEvidence)}, {"type": "null"},
+            ],
+        }),
+    ] = None,
+) -> dict:
+    """Check skills a job site or keyword scanner says are missing from a resume.
+
+    Says which ones the resume really supports, with quotes, which need the candidate's
+    answer, and which have no evidence. Work described in other words counts, but listing
+    a skill does not prove it.
+
+    If skills come back as not_found or partly_supported, read the resume yourself. Where a
+    statement does show the skill, call again with that statement in proposed_evidence. The
+    quote is checked against the resume and returned as needs_confirmation, never as proof.
+    Only safe_to_add skills may be added without asking the candidate.
+    """
+    started = time.perf_counter()
+    skills = [skill for skill in missing_skills if skill.strip()]
+    if not skills:
+        raise InvalidInputError("missing_skills is empty. List at least one skill.")
+    if len(skills) > MAX_SKILLS or len(proposed_evidence or []) > MAX_SKILLS:
+        raise InvalidInputError(f"Send at most {MAX_SKILLS} skills and {MAX_SKILLS} quotes.")
+    if any(len(skill) > MAX_SKILL_CHARS for skill in skills):
+        raise InvalidInputError(
+            f"Each skill can have at most {MAX_SKILL_CHARS} characters. Send one per item."
+        )
+    if any(len(item.quote) > MAX_QUOTE_CHARS for item in proposed_evidence or []):
+        raise InvalidInputError(f"Each quote can have at most {MAX_QUOTE_CHARS:,} characters.")
+    if job_description is not None and job_description.strip():
+        _check_text(job_description, "job description", MAX_JOB_CHARS)
+    else:
+        job_description = None
+    resume = _parse_text(resume_text)
+    report = check_skill_gaps(resume, skills, job_description, proposed_evidence)
+    report.warnings = profile_warnings(resume)
+    # Never log resume or job text: it contains personal information.
+    logger.info(
+        "check_missing_skills: %d skills checked in %.0f ms",
+        len(report.results), (time.perf_counter() - started) * 1000,
+    )
+    return report.model_dump(mode="json")
 
 
 def analyze_resume_file(
