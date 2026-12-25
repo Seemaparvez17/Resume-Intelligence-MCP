@@ -281,6 +281,7 @@ This is an MVP, not a hiring decision system.
 
 - English resumes and job descriptions only. Scanned PDFs need OCR first.
 - Resume structure is found with rules. Unusual layouts, tables, and graphics can still be misread, so check `candidate_profile`.
+- A project's `technologies` come from a labelled list when there is one, and otherwise from known tool names in its text. Specialized tools outside the vocabulary are not listed there, though their text is still searched.
 - Related skills come from a hand-written vocabulary focused on software, data, and AI. Other professions rely more on exact wording and will see more `partial` and `no_evidence` results.
 - Requirements described entirely in different words may be reported without evidence.
 - Years of experience count whole positions that mention the skill, which can overstate how long it was used.
