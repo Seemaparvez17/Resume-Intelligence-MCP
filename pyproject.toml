@@ -26,6 +26,9 @@ dev = [
     "ruff>=0.6"
 ]
 
+[project.scripts]
+resume-intelligence-mcp = "resume_intelligence.server:run"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/resume_intelligence"]
 
