@@ -189,3 +189,54 @@ def test_skill_list_only_is_partial_not_direct_evidence():
     assert result.match_type == MatchType.PARTIAL
     assert result.source_sections == ["skills"]
     assert "skills section" in result.explanation
+
+from resume_intelligence.engines.evidence_matcher import match_requirement
+from resume_intelligence.models.evidence import MatchType
+from resume_intelligence.models.job import JobRequirement, RequirementType
+from resume_intelligence.models.resume import Project, ResumeProfile, Skill
+
+
+def test_compound_requirement_is_not_direct_when_only_one_keyword_is_demonstrated():
+    resume = ResumeProfile(
+        skills=[Skill(name="Python"), Skill(name="PyTorch")],
+        projects=[
+            Project(
+                title="Python automation",
+                description="Built automation scripts for research workflows.",
+                technologies=["Python"],
+            )
+        ],
+    )
+    requirement = JobRequirement(
+        id="REQ-COMPOUND",
+        description="Strong Python and PyTorch skills, including multi-GPU experiments.",
+        requirement_type=RequirementType.REQUIRED,
+        keywords=["multi-gpu", "pytorch", "python"],
+    )
+
+    result = match_requirement(requirement, resume)
+
+    assert result.match_type == MatchType.PARTIAL
+    assert "python" in result.explanation.lower()
+    assert "multi-gpu" in result.explanation.lower()
+
+
+def test_compound_requirement_is_direct_when_all_terms_have_substantive_evidence():
+    resume = ResumeProfile(
+        projects=[
+            Project(
+                title="Distributed model training",
+                description="Trained PyTorch models with Python across multi-GPU systems.",
+            )
+        ]
+    )
+    requirement = JobRequirement(
+        id="REQ-COMPOUND",
+        description="Strong Python and PyTorch skills, including multi-GPU experiments.",
+        requirement_type=RequirementType.REQUIRED,
+        keywords=["multi-gpu", "pytorch", "python"],
+    )
+
+    result = match_requirement(requirement, resume)
+
+    assert result.match_type == MatchType.DIRECT
