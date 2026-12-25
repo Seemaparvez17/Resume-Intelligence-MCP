@@ -53,6 +53,7 @@ FastMCP Server
     +-- analyze_resume_file (stdio only)
     +-- compare_resume_versions
     +-- analyze_structured_resume
+    +-- check_missing_skills
     |
     v
 Resume Intelligence Engine
@@ -221,7 +222,7 @@ Hosting platforms that set `PORT` need no other configuration. **The HTTP server
 
 ## Available MCP Tools
 
-Every tool also takes `job_description` (full text), `job_title`, and optionally `company`.
+Every tool except `check_missing_skills` also takes `job_description` (full text), `job_title`, and optionally `company`.
 
 | Tool | Resume input | Use it when |
 | --- | --- | --- |
@@ -230,6 +231,7 @@ Every tool also takes `job_description` (full text), `job_title`, and optionally
 | `analyze_resume_pdf` | `resume_pdf_base64` | A program uploads the PDF as standard base64. |
 | `compare_resume_versions` | `original_resume_text`, `tailored_resume_text` | Checking what tailoring changed. |
 | `analyze_structured_resume` | `resume_data` | Another application already parsed the resume. |
+| `check_missing_skills` | `resume_text`, `missing_skills` | A job site or keyword scanner says skills are missing. `job_description` is optional. |
 
 PDFs are limited to 10 MB and 50 pages, resume text to 200,000 characters, and job descriptions to 100,000 characters.
 
@@ -247,6 +249,34 @@ PDFs are limited to 10 MB and 50 pages, resume text to 200,000 characters, and j
 | `recommendations` | Suggested next steps. |
 | `warnings` | Anything that may make the analysis incomplete, such as a skipped section. |
 | `candidate_profile` | What was read from the resume, so that it can be checked. |
+
+### Check skills another service calls missing
+
+Keyword scanners report a skill as missing when its exact words are absent. `check_missing_skills` compares that list with what the resume says:
+
+| Status | Meaning |
+| --- | --- |
+| `already_named` | Shown in work, a project, or a publication, under this or an equivalent name. |
+| `shown_in_other_words` | The work is a case of the skill, but never uses the term. PyTorch work is AI/ML framework experience. |
+| `partly_supported` | Only listed, only part of it, or only closely related work. |
+| `needs_confirmation` | Rests on a quote the client proposed. |
+| `not_found` | No evidence, which does not prove that the candidate lacks it. |
+
+The report sorts the skills into `safe_to_add`, `ask_candidate`, and `leave_out`. Every finding quotes the resume and, when a job description is given, the posting's own sentence.
+
+The fixed vocabulary misses work described in unusual words. The assistant using the server can read the resume, find a statement, and send it back in `proposed_evidence`. The server rejects quotes that are not in the resume, come from a list or an interest, or are about a different named product. A quote that passes only becomes `needs_confirmation`, because the server cannot judge whether it really shows the skill.
+
+#### Use it next to Tsenta
+
+There is no direct connection between this server and Tsenta. An assistant such as Claude, connected to both, passes information between them:
+
+1. Install this version and connect it over stdio, as described above. Connect Tsenta in the same client.
+2. Ask: "Read the job description for this Tsenta application. Tsenta says these skills are not on my resume: ... Check them against my attached resume with check_missing_skills. Do not change or submit anything in Tsenta."
+3. Review the quotes. Answer the questions about `ask_candidate` skills yourself.
+4. Ask for new wording for the supported skills, then check it with `compare_resume_versions`. `claims_to_confirm` must be empty or true.
+5. Update the resume in Tsenta yourself, or approve the exact text first.
+
+Copy the list of missing skills from Tsenta's "What I changed" page, or paste a screenshot. Check that Tsenta started from the right resume version before tailoring.
 
 ## Example Resume Input
 
@@ -360,7 +390,7 @@ This is an MVP, not a hiring decision system.
 - Resume structure is found with rules. Unusual layouts, tables, and graphics can still be misread, so check `candidate_profile`.
 - A project's `technologies` come from a labelled list when there is one, and otherwise from known tool names in its text. Specialized tools outside the vocabulary are not listed there, though their text is still searched.
 - Related skills come from a hand-written vocabulary focused on software, data, and AI. Other professions rely more on exact wording and will see more `partial` and `no_evidence` results.
-- Requirements described entirely in different words may be reported without evidence.
+- Requirements described entirely in different words may be reported without evidence. `check_missing_skills` accepts quotes from the client for this, but cannot judge their meaning.
 - Years of experience count whole positions that mention the skill, which can overstate how long it was used.
 - Confidence scores are heuristic and are not calibrated probabilities.
 - Reworded statements are paired by shared words. A bullet rewritten in entirely different words appears as both added and omitted.
@@ -390,6 +420,7 @@ Absence of evidence in a supplied resume does not prove that a candidate lacks a
 - [x] Degree and years-of-experience checks
 - [x] Improvement suggestions and comparison verdicts
 - [x] Local demonstration page
+- [x] Checking skills that another service reports as missing
 
 ### Future Enhancements
 
@@ -416,6 +447,7 @@ Resume-Intelligence-MCP/
 |
 +-- benchmarks/
 |   +-- cases.json
+|   +-- skill_gaps.json
 |   +-- compare_models.py
 |
 +-- src/
@@ -436,6 +468,7 @@ Resume-Intelligence-MCP/
 |       |   +-- resume_comparator.py
 |       |   +-- resume_parser.py
 |       |   +-- resume_sections.py
+|       |   +-- skill_gaps.py
 |       |   +-- taxonomy.py
 |       |
 |       +-- llm/
@@ -446,6 +479,7 @@ Resume-Intelligence-MCP/
 |       |   +-- evidence.py
 |       |   +-- job.py
 |       |   +-- resume.py
+|       |   +-- skill_gap.py
 |       |
 |       +-- server.py
 |

@@ -39,15 +39,18 @@ __all__ = [
     "collect_resume_evidence",
     "contains_phrase",
     "content_words",
+    "demonstrates",
     "evidence_items",
     "is_aspiration",
     "is_keyword_list",
     "is_rarely_on_resumes",
     "match_requirement",
     "match_requirements",
+    "mention_in",
     "needs_fixed_rules",
     "normalize",
     "shown_in_use",
+    "squash",
 ]
 
 # Words that describe how a requirement is phrased rather than what it asks for.
@@ -80,6 +83,8 @@ _ASPIRATION = re.compile(
     r"(?:have|has) not|never)\b[^.;]*$",
     re.IGNORECASE,
 )
+# "Explainable AI is planned" describes the future, not the work.
+_PLANNED = re.compile(r"^[^.;,]*\b(?:is|are) (?:planned|future work|under consideration)\b", re.I)
 _CUE = re.compile(
     r"(?:\bsuch as|\be\.?g\.?,?|\blike|\bone (?:or more )?of|\bat least one(?: of)?|\bany of|"
     r"\bfor example,?|\bi\.?e\.?,?)(?: the following:?)?\s*\(?\s*$",
@@ -173,7 +178,8 @@ def contains_phrase(text: str, phrase: str) -> bool:
     return re.search(pattern, normalize(text)) is not None
 
 
-def _squash(text: str) -> str:
+def squash(text: str) -> str:
+    """Reduce text to its words, so that punctuation and spacing do not matter."""
     return " ".join(re.findall(r"[\w+#]+", text.lower()))
 
 
@@ -182,7 +188,7 @@ def _evidence_items(resume: ResumeProfile) -> list[ResumeEvidence]:
     verbatim: dict[str, str] = {}
     for item in resume.additional_evidence:
         section = item.source_section
-        verbatim[section] = f"{verbatim.get(section, ' ')}{_squash(item.text)} "
+        verbatim[section] = f"{verbatim.get(section, ' ')}{squash(item.text)} "
 
     items: list[ResumeEvidence] = []
     seen: set[tuple[str, str, str | None]] = set()
@@ -190,7 +196,7 @@ def _evidence_items(resume: ResumeProfile) -> list[ResumeEvidence]:
     def add(text: str | None, section: str, title: str | None = None) -> None:
         if not text or not text.strip():
             return
-        squashed = _squash(text)
+        squashed = squash(text)
         # Structured fields repeat what a parsed resume already holds verbatim.
         if not squashed or f" {squashed} " in verbatim.get(section, ""):
             return
@@ -241,7 +247,7 @@ def evidence_items(resume: ResumeProfile) -> list[ResumeEvidence]:
 
 def shown_in_use(resume: ResumeProfile) -> list[str]:
     """Return the statements that describe something done, leaving out lists and summaries."""
-    return [item.text for item in _evidence_items(resume) if _demonstrates(item)]
+    return [item.text for item in _evidence_items(resume) if demonstrates(item)]
 
 
 def is_aspiration(text: str) -> bool:
@@ -278,7 +284,7 @@ def is_keyword_list(text: str) -> bool:
     return known > len(parts) / 2
 
 
-def _demonstrates(item: ResumeEvidence) -> bool:
+def demonstrates(item: ResumeEvidence) -> bool:
     """Whether text describes something done, rather than something listed."""
     if item.source_section in _CLAIM_SECTIONS | _TRAINING_SECTIONS:
         return False
@@ -289,19 +295,26 @@ def _demonstrates(item: ResumeEvidence) -> bool:
     return True
 
 
-def _find_hit(term: str, item: ResumeEvidence) -> _Hit | None:
-    """Look for a skill in one piece of evidence."""
+def mention_in(item: ResumeEvidence, phrase: str) -> str | None:
+    """Return the phrase as the statement writes it, unless it is an interest or a plan."""
     if item.source_section == "contact" or _NOT_EVIDENCE.search(item.text):
         return None
-    demonstrated = _demonstrates(item)
+    found = mentions(item.text, phrase)
+    if found is None or _ASPIRATION.search(item.text[: found.start()]):
+        return None
+    return None if _PLANNED.search(item.text[found.end() :]) else found.group(0)
+
+
+def _find_hit(term: str, item: ResumeEvidence) -> _Hit | None:
+    """Look for a skill in one piece of evidence."""
+    demonstrated = demonstrates(item)
     options = [(phrase, _Level.DEMONSTRATED) for phrase in aliases_for(term)]
     options += [(phrase, _Level.RELATED) for phrase in related_for(term)]
     for phrase, level in options:
-        found = mentions(item.text, phrase)
-        if found and not _ASPIRATION.search(item.text[: found.start()]):
+        if found := mention_in(item, phrase):
             exact = level == _Level.DEMONSTRATED
             level = level if demonstrated else _Level.CLAIMED
-            return _Hit(item, level, term, found.group(0), exact)
+            return _Hit(item, level, term, found, exact)
     return None
 
 
@@ -473,7 +486,7 @@ def _degree_criterion(text: str, resume: ResumeProfile, today: date) -> _Criteri
         item = next(
             (item for item in _evidence_items(resume)
              if item.source_section == "education"
-             and _squash(result.education.degree) in _squash(item.text)),
+             and squash(result.education.degree) in squash(item.text)),
             ResumeEvidence(text=result.education.degree, source_section="education"),
         )
         criterion.hits.append(_Hit(item, criterion.level, requirement.label, item.text))
@@ -589,11 +602,9 @@ def _match_wording(requirement: JobRequirement, items: list[ResumeEvidence]) -> 
     hits: list[_Hit] = []
     if len(core) >= 4 and len(core.split()) <= 8:
         for item in items:
-            found = mentions(item.text, core)
-            if found and item.source_section != "contact":
-                if not _ASPIRATION.search(item.text[: found.start()]):
-                    level = _Level.DEMONSTRATED if _demonstrates(item) else _Level.CLAIMED
-                    hits.append(_Hit(item, level, core, found.group(0)))
+            if found := mention_in(item, core):
+                level = _Level.DEMONSTRATED if demonstrates(item) else _Level.CLAIMED
+                hits.append(_Hit(item, level, core, found))
     if hits:
         criterion = _Criterion(core, max(hit.level for hit in hits), hits=hits)
         if criterion.level == _Level.DEMONSTRATED:
@@ -608,7 +619,7 @@ def _match_wording(requirement: JobRequirement, items: list[ResumeEvidence]) -> 
 
     overlaps: list[tuple[ResumeEvidence, list[str]]] = []
     for item in items:
-        if not _demonstrates(item) or _NOT_EVIDENCE.search(item.text):
+        if not demonstrates(item) or _NOT_EVIDENCE.search(item.text):
             continue
         shared = [word for stem, word in wanted.items() if stem in _tokens(item.text)]
         if len(shared) >= 2 and len(shared) >= 0.4 * len(wanted):
