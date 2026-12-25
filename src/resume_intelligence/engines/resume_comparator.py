@@ -21,12 +21,12 @@ def compare_resumes(
     tailored_evidence = collect_resume_evidence(tailored)
 
     original_texts = {
-        normalize(item["text"]): item["text"]
-        for item in original_evidence
+        normalize(text): text
+        for text, _ in original_evidence
     }
     tailored_texts = {
-        normalize(item["text"]): item["text"]
-        for item in tailored_evidence
+        normalize(text): text
+        for text, _ in tailored_evidence
     }
 
     newly_surfaced = [
