@@ -8,7 +8,10 @@ from fastmcp import FastMCP
 
 from resume_intelligence.engines.audit_engine import generate_audit_report
 from resume_intelligence.engines.requirement_extractor import extract_requirements
-from resume_intelligence.engines.resume_parser import (\n    extract_pdf_text_from_bytes,\n    parse_resume_text,\n)
+from resume_intelligence.engines.resume_parser import (
+    extract_pdf_text_from_bytes,
+    parse_resume_text,
+)
 from resume_intelligence.models.resume import ResumeProfile
 
 
