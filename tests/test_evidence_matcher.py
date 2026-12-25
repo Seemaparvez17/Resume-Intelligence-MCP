@@ -190,11 +190,6 @@ def test_skill_list_only_is_partial_not_direct_evidence():
     assert result.source_sections == ["skills"]
     assert "skills section" in result.explanation
 
-from resume_intelligence.engines.evidence_matcher import match_requirement
-from resume_intelligence.models.evidence import MatchType
-from resume_intelligence.models.job import JobRequirement, RequirementType
-from resume_intelligence.models.resume import Project, ResumeProfile, Skill
-
 
 def test_compound_requirement_is_not_direct_when_only_one_keyword_is_demonstrated():
     resume = ResumeProfile(
@@ -217,7 +212,6 @@ def test_compound_requirement_is_not_direct_when_only_one_keyword_is_demonstrate
     result = match_requirement(requirement, resume)
 
     assert result.match_type == MatchType.PARTIAL
-    assert "multi-gpu" in result.explanation.lower()
     assert "multi-gpu" in result.explanation.lower()
 
 
