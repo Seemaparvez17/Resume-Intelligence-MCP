@@ -1,0 +1,36 @@
+Senior Machine Learning Engineer, Platform
+Fourth Coffee | Remote (US) | Full-time
+
+About Us
+Fourth Coffee builds forecasting software for restaurants. We use Python, Rust and Kafka and we love espresso.
+
+What You’ll Do:
+• Design, build and operate ML services used by thousands of stores
+• Partner with product managers and data scientists to turn prototypes into
+  dependable production systems
+• Own CI/CD for model releases
+
+Minimum Qualifications
+Bachelor's degree in Computer Science or a related field
+5+ years of professional software engineering experience
+Strong Python skills and hands-on experience with PyTorch or TensorFlow
+Experience with K8s and Docker in production
+Experience with a public cloud such as AWS, GCP, or Azure
+Experience with Kafka and Spark
+Working knowledge of relational databases
+Excellent written and verbal communication skills
+Must be authorized to work in the United States
+
+Nice to Haves
+• Familiarity with LLMs, RAG and agentic AI
+• Experience with infrastructure as code
+• Experience with the following:
+   ◦ Rust
+   ◦ Feature stores
+• 3+ years of experience with Kubernetes
+
+Benefits
+Medical, dental and vision insurance
+Unlimited PTO
+
+Fourth Coffee is an equal opportunity employer.

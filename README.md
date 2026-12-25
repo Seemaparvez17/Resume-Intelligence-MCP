@@ -20,14 +20,24 @@ The goal is to distinguish missing evidence from terminology mismatches while ke
 
 ## Features
 
-- **Evidence-aware job matching:** Compare candidate evidence against individual job requirements.
-- **Resume parsing:** Extract structured information from resume text and selectable-text PDFs.
-- **Job requirement extraction:** Identify required qualifications, preferred qualifications, and responsibilities.
-- **Original vs. tailored comparison:** Identify newly surfaced and omitted evidence for individual requirements.
-- **Overlooked qualification detection:** Identify partial and conceptually related evidence.
-- **Evidence traceability:** Return supporting text, source sections, match classifications, and explanations.
-- **Explainable results:** Provide heuristic confidence scores and actionable recommendations.
-- **MCP integration:** Expose analysis capabilities through FastMCP tools.
+- **PDF and text resumes:** Reads selectable-text PDFs, including two-column layouts, right-aligned dates, and sentences wrapped across lines.
+- **Structured candidate profile:** Separates each position, project, publication, degree, certification, and leadership role. Text from unrecognized sections is kept, searched, and reported.
+- **Real-world job descriptions:** Handles many heading styles, missing bullets, nested lists, and descriptions pasted as one paragraph. Skips benefits and company boilerplate.
+- **Evidence-aware matching:** Checks each named skill, degree, and number of years separately. Understands "A, B, or C" as alternatives and "A and B" as both required.
+- **Evidence traceability:** Every match cites verbatim resume text and the position, project, or publication it came from.
+- **Original vs. tailored comparison:** Lists evidence that tailoring added or removed for each requirement.
+- **Honest results:** Missing evidence is never reported as proof that a skill is missing.
+
+### How requirements are classified
+
+| Result | Meaning |
+| --- | --- |
+| `direct` | Every part of the requirement is shown in work, a project, or a publication (or listed as a degree or certification, when that is what was asked). |
+| `semantic` | Related evidence suggests the qualification without naming it, such as PostgreSQL for "relational databases". |
+| `partial` | Only some parts are shown, or a skill is listed but never demonstrated. `missing_terms` names what is not shown. |
+| `no_evidence` | Nothing in the resume supports it. Ask the candidate before treating it as a gap. |
+
+`confidence` is a fixed heuristic, not a probability: at most 0.85 for direct, 0.50 for semantic, and up to 0.45 for partial matches.
 
 ## Architecture
 
@@ -38,12 +48,15 @@ MCP Client
 FastMCP Server
     |
     +-- analyze_resume
+    +-- analyze_resume_pdf
+    +-- analyze_resume_file (stdio only)
     +-- compare_resume_versions
     +-- analyze_structured_resume
     |
     v
 Resume Intelligence Engine
     |
+    +-- PDF Text Reader
     +-- Resume Parser
     +-- Requirement Extractor
     +-- Evidence Matcher
@@ -99,94 +112,76 @@ python -m pip install --upgrade pip
 pip install -e ".[dev]"
 ```
 
+Check the installation by analyzing a sample resume through a real MCP connection:
+
+```bash
+python examples/analyze_pdf.py tests/fixtures/resumes/classic_two_page.pdf tests/fixtures/jobs/ml_platform_engineer.txt "Senior ML Engineer"
+```
+
 ## Run the MCP Server
 
-Start the server:
+### With a desktop MCP client (stdio)
+
+The client starts the server itself. Add this to the client's MCP configuration, for example `claude_desktop_config.json`, using the full path of your virtual environment:
+
+```json
+{
+  "mcpServers": {
+    "resume-intelligence": {
+      "command": "/full/path/to/Resume-Intelligence-MCP/.venv/bin/resume-intelligence-mcp",
+      "args": ["--transport", "stdio"]
+    }
+  }
+}
+```
+
+On Windows the command is `C:\\full\\path\\to\\Resume-Intelligence-MCP\\.venv\\Scripts\\resume-intelligence-mcp.exe`.
+
+Restart the client, then ask something like: "Analyze /Users/me/resume.pdf against this job description for the Data Engineer role: ..."
+
+### Over HTTP
 
 ```bash
 resume-intelligence-mcp
 ```
 
-Alternatively:
+The server listens at `http://127.0.0.1:8000/mcp`. `python -m resume_intelligence.server` does the same.
 
-```bash
-python -m resume_intelligence.server
-```
+| Option | Environment variable | Default |
+| --- | --- | --- |
+| `--transport` | `MCP_TRANSPORT` | `http` |
+| `--host` | `HOST` | `127.0.0.1`, or `0.0.0.0` when `PORT` is set |
+| `--port` | `PORT` | `8000` |
+| | `LOG_LEVEL` | `INFO` |
 
-The server uses FastMCP's default transport configuration. For local MCP clients, configure the server using the appropriate stdio launch command.
+Hosting platforms that set `PORT` need no other configuration. **The HTTP server has no authentication**, so anyone who can reach it can use it. Logs never contain resume or job text.
 
 ## Available MCP Tools
 
-### 1. `analyze_resume`
+Every tool also takes `job_description` (full text), `job_title`, and optionally `company`.
 
-Analyze a resume against a job description.
+| Tool | Resume input | Use it when |
+| --- | --- | --- |
+| `analyze_resume` | `resume_text` | The resume is available as text. |
+| `analyze_resume_file` | `file_path` | The PDF is on the same computer as the server. Only offered over stdio. |
+| `analyze_resume_pdf` | `resume_pdf_base64` | A program uploads the PDF as standard base64. |
+| `compare_resume_versions` | `original_resume_text`, `tailored_resume_text` | Checking what tailoring changed. |
+| `analyze_structured_resume` | `resume_data` | Another application already parsed the resume. |
 
-Inputs:
+PDFs are limited to 10 MB and 50 pages, resume text to 200,000 characters, and job descriptions to 100,000 characters.
 
-  `resume_text`: Candidate resume text.
-  `job_description`: Full job description.
-  `job_title`: Job title.
-  `company`: Optional company name.
+### Report fields
 
-Returns:
-
-  Candidate name, when detected.
-  Requirement-level evidence matches.
-  Evidence traces and source sections.
-  Match classifications and explanations.
-  Overlooked evidence.
-  Requirements without supporting resume evidence.
-  Recommendations.
-
-### 2. `analyze_resume_pdf`
-
-Analyze a selectable-text PDF directly through the MCP server. Supply the PDF
-file bytes encoded as standard base64 in `resume_pdf_base64`, along with the
-job description and title. The decoded upload is limited to 10 MB. Scanned
-PDFs requiring OCR are not supported.
-
-Inputs:
-
-- `resume_pdf_base64`
-- `job_description`
-- `job_title`
-- `company` (optional)
-
-Returns the same evidence trace and audit structure as `analyze_resume`.
-
-### 3. `compare_resume_versions`
-
-Compare an original resume with an AI-tailored version.
-
-Inputs:
-
-  `original_resume_text`
-  `tailored_resume_text`
-  `job_description`
-  `job_title`
-  `company` (optional)
-
-Returns:
-
-  Original resume matches.
-  Tailored resume matches.
-  Requirement-specific newly surfaced evidence.
-  Requirement-specific omitted evidence.
-  Requirement-level comparisons.
-  Audit recommendations.
-
-### 4. `analyze_structured_resume`
-
-Analyze an already structured candidate profile.
-
-Inputs:
-
-- `resume_data`: Structured resume data.
-- `job_description`
-- `job_title`
-- `company` (optional)
-
-This tool is useful when another application has already parsed the candidate's resume.
+| Field | Content |
+| --- | --- |
+| `summary` | A one-sentence overview and counts for required, preferred, and responsibility items. |
+| `matches` | One result per requirement: `match_type`, `explanation`, `confidence`, `matched_terms`, `missing_terms`, and `evidence_traces`. |
+| `comparisons` | For `compare_resume_versions`: both matches, `newly_surfaced_evidence`, and `omitted_evidence`. |
+| `missing_evidence` | Requirements without evidence. `genuinely_missing` repeats this list for older clients. |
+| `overlooked_evidence` | Requirements with partial evidence. |
+| `recommendations` | Suggested next steps. |
+| `warnings` | Anything that may make the analysis incomplete, such as a skipped section. |
+| `candidate_profile` | What was read from the resume, so that it can be checked. |
 
 ## Example Resume Input
 
@@ -219,6 +214,31 @@ Preferred Qualifications:
 - Experience with LLM applications
 ```
 
+## Example Result
+
+For "Experience with Kafka and Spark" against the sample resume:
+
+```json
+{
+  "requirement": "Experience with Kafka and Spark",
+  "match_type": "partial",
+  "confidence": 0.28,
+  "matched_terms": ["Spark"],
+  "missing_terms": ["Kafka"],
+  "explanation": "The resume supports only part of this requirement. Kafka: no evidence found. Spark: shown in Machine Learning Engineer, Northwind Analytics.",
+  "evidence_traces": [
+    {
+      "text": "Designed Python ETL pipelines in Apache Spark and Airflow to assemble training data from four source systems.",
+      "source_section": "work_experience",
+      "source_title": "Machine Learning Engineer, Northwind Analytics",
+      "strength": "demonstrated"
+    }
+  ]
+}
+```
+
+(Shortened: the report also cites the skills list.)
+
 ## Run Tests
 
 Run the complete test suite:
@@ -241,19 +261,33 @@ ruff check .
 
 The repository also includes GitHub Actions CI for automated testing and lint checks.
 
+## Troubleshooting
+
+| Problem | Solution |
+| --- | --- |
+| "No selectable text found" | The PDF is a scan. Export it again from the original document, or run OCR first. |
+| "damaged or unsupported font encoding" | Export the PDF again, or paste the resume as text. |
+| "No job requirements or responsibilities could be extracted" | Paste the full description, or add a `Requirements:` heading. |
+| A warning says a section was not analyzed | Rename that heading to `Requirements` or `Preferred Qualifications`. |
+| Skills are only `partial` | They appear only in a skills list. Describe where they were used. |
+| A position or project looks wrong | Check `candidate_profile`. Clear headings and one date range per position help most. |
+| The desktop client shows no tools | Use the full path to the command, include `--transport stdio`, and restart the client. |
+| `analyze_resume_file` is missing | It is only offered over stdio, never over HTTP. |
+| "address already in use" | Choose another port with `--port 8001`. |
+
 ## Current Limitations
 
-This is an early MVP. Current limitations include:
+This is an MVP, not a hiring decision system.
 
-- Resume parsing uses selectable PDF text and does not yet support OCR.
-- Resume section recognition depends on known headings.
-- Candidate-name extraction uses a heuristic.
-- Job requirement extraction depends on recognized section headings.
-- Evidence matching uses deterministic matching and curated concept aliases rather than a trained semantic model.
+- English resumes and job descriptions only. Scanned PDFs need OCR first.
+- Resume structure is found with rules. Unusual layouts, tables, and graphics can still be misread, so check `candidate_profile`.
+- Related skills come from a hand-written vocabulary focused on software, data, and AI. Other professions rely more on exact wording and will see more `partial` and `no_evidence` results.
+- Requirements described entirely in different words may be reported without evidence.
+- Years of experience count whole positions that mention the skill, which can overstate how long it was used.
 - Confidence scores are heuristic and are not calibrated probabilities.
-- Newly surfaced and omitted evidence is compared at the text-entry level, not through semantic equivalence.
-- No direct Tsenta API integration is implemented.
-- No hosted deployment or authentication layer is included.
+- Original and tailored resumes are compared by exact statement, so a reworded bullet appears as both added and omitted.
+- The HTTP server has no authentication or rate limiting. Do not expose it publicly with real resumes.
+- PyMuPDF is licensed under the AGPL (or commercially). Review its terms before distributing or hosting this project commercially.
 
 Absence of evidence in a supplied resume does not prove that a candidate lacks a qualification.
 
@@ -273,14 +307,16 @@ Absence of evidence in a supplied resume does not prove that a candidate lacks a
 - [x] MCP protocol integration tests
 - [x] Automated tests and GitHub Actions CI
 - [x] CLI launch entry point
+- [x] Layout-aware PDF parsing
+- [x] Degree and years-of-experience checks
 
 ### Future Enhancements
 
 - [ ] Improved semantic matching using embeddings
-- [ ] More robust resume parsing and OCR
+- [ ] OCR for scanned resumes
 - [ ] Semantic equivalence for original vs. tailored resume comparison
 - [ ] Tsenta integration through an authorized API
-- [ ] Hosted deployment and authentication
+- [ ] Authentication for hosted deployments
 
 ## Project Structure
 
@@ -291,14 +327,22 @@ Resume-Intelligence-MCP/
 |   +-- workflows/
 |       +-- ci.yml
 |
++-- examples/
+|   +-- analyze_pdf.py
+|
 +-- src/
 |   +-- resume_intelligence/
 |       +-- engines/
 |       |   +-- audit_engine.py
+|       |   +-- dates.py
 |       |   +-- evidence_matcher.py
+|       |   +-- pdf_text.py
+|       |   +-- qualifications.py
 |       |   +-- requirement_extractor.py
 |       |   +-- resume_comparator.py
 |       |   +-- resume_parser.py
+|       |   +-- resume_sections.py
+|       |   +-- taxonomy.py
 |       |
 |       +-- models/
 |       |   +-- evidence.py

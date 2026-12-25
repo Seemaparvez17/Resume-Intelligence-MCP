@@ -32,3 +32,6 @@ class JobPosting(BaseModel):
     requirements: list[JobRequirement] = Field(default_factory=list)
     preferred_qualifications: list[JobRequirement] = Field(default_factory=list)
     responsibilities: list[JobRequirement] = Field(default_factory=list)
+    warnings: list[str] = Field(
+        default_factory=list, description="Text that was skipped or had to be inferred."
+    )
