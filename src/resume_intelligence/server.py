@@ -1,6 +1,6 @@
 
 """FastMCP server for evidence-aware resume intelligence."""
-
+import os
 from fastmcp import FastMCP
 
 from resume_intelligence.engines.audit_engine import generate_audit_report
@@ -118,8 +118,14 @@ def analyze_structured_resume(
 
 
 def run() -> None:
-    """Launch the Resume Intelligence MCP server."""
-    mcp.run()
+    """Launch the Resume Intelligence MCP server over HTTP."""
+    port = int(os.environ.get("PORT", "8000"))
+
+    mcp.run(
+        transport="http",
+        host="0.0.0.0",
+        port=port,
+    )
 
 
 if __name__ == "__main__":
