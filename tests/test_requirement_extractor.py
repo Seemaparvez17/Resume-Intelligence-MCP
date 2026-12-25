@@ -177,3 +177,38 @@ Requirements:
 
     assert len(job.requirements) == 2
 
+
+
+def test_extracts_samsung_greenhouse_job_description_sections():
+    description = """
+Lab Summary:
+The team researches safety and security technologies for AI agents.
+
+Position Summary:
+Research how to detect collusion among on-device agents.
+
+Position Responsibilities:
+  * Define the threat model for agents and apps.
+  * Build a benchmark of benign and collusive multi-agent scenarios.
+  * Design and train a detection model using fine-tuning and reinforcement learning.
+  * Evaluate the model against existing agent guardrails.
+
+Required Skills:
+  * Currently pursuing a PhD in Computer Science.
+  * Research experience training deep learning models.
+  * Strong Python and PyTorch skills, including multi-GPU experiments.
+  * Working knowledge of LLM agents or multi-agent systems.
+  * Background in AI security or anomaly detection.
+  * Experience designing controlled experiments.
+
+Special Attributes:
+  * Publications at NeurIPS, ICML, USENIX Security or CCS.
+  * Experience with Android internals or mobile agent benchmarks.
+"""
+    job = extract_requirements(description, title="AI Agent Security Intern")
+
+    assert len(job.responsibilities) == 4
+    assert len(job.requirements) == 6
+    assert len(job.preferred_qualifications) == 2
+    assert any("multi-GPU" in item.description for item in job.requirements)
+    assert any("Android" in item.description for item in job.preferred_qualifications)
