@@ -128,6 +128,7 @@ def match_requirement(
     resume_evidence = collect_resume_evidence(resume)
 
     direct_matches: list[tuple[str, str]] = []
+    skills_only_matches: list[tuple[str, str]] = []
     related_matches: list[tuple[str, str]] = []
 
     search_terms = requirement.keywords or [requirement.description]
