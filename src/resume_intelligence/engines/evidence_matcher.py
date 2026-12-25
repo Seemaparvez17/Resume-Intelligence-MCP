@@ -25,7 +25,7 @@ STOPWORDS = {
 
 def normalize(text: str) -> str:
     """Normalize text for case-insensitive matching."""
-    return re.sub(r"[^a-z0-9+#.\\s-]", " ", text.lower()).strip()
+    return re.sub(r"[^a-z0-9+#.\s-]", " ", text.lower()).strip()
 
 
 def contains_phrase(text: str, phrase: str) -> bool:
