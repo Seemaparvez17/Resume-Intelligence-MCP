@@ -112,3 +112,68 @@ def test_match_preserves_source_section():
     )
 
     assert "skills" in result.source_sections
+
+
+def test_direct_match_contains_structured_evidence_traces():
+    result = match_requirement(
+        make_requirement("PyTorch", ["PyTorch"]),
+        sample_resume(),
+    )
+
+    assert result.evidence_traces
+    assert all(trace.text in result.evidence for trace in result.evidence_traces)
+    assert all(
+        trace.source_section in result.source_sections
+        for trace in result.evidence_traces
+    )
+    assert all(
+        trace.match_type == result.match_type
+        for trace in result.evidence_traces
+    )
+
+
+def test_semantic_match_contains_structured_evidence_traces():
+    result = match_requirement(
+        make_requirement("Experience with Agentic AI"),
+        sample_resume(),
+    )
+
+    assert result.evidence_traces
+    assert all(
+        trace.match_type == MatchType.SEMANTIC
+        for trace in result.evidence_traces
+    )
+    assert all(trace.explanation for trace in result.evidence_traces)
+
+
+def test_partial_match_contains_structured_evidence_traces():
+    resume = ResumeProfile(
+        projects=[
+            Project(
+                title="Cloud deployment project",
+                description="Worked on cloud infrastructure.",
+            )
+        ]
+    )
+
+    result = match_requirement(
+        make_requirement("Experience with cloud infrastructure deployment"),
+        resume,
+    )
+
+    assert result.match_type == MatchType.PARTIAL
+    assert result.evidence_traces
+    assert all(
+        trace.match_type == MatchType.PARTIAL
+        for trace in result.evidence_traces
+    )
+
+
+def test_no_evidence_has_no_traces():
+    result = match_requirement(
+        make_requirement("Kubernetes deployment experience"),
+        sample_resume(),
+    )
+
+    assert result.match_type == MatchType.NO_EVIDENCE
+    assert result.evidence_traces == []
