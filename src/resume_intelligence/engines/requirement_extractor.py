@@ -9,27 +9,37 @@ from resume_intelligence.models.job import (
     RequirementType,
 )
 
-
 REQUIRED_HEADINGS = {
     "requirements",
     "required qualifications",
     "minimum qualifications",
+    "basic qualifications",
     "what you will need",
     "what you'll need",
-    "basic qualifications",
-    "education & experience",
+    "what we are looking for",
+    "what we're looking for",
+    "qualifications",
+    "qualifications and skills",
     "education and experience",
-    "knowledge & skills",
+    "education & experience",
     "knowledge and skills",
+    "knowledge & skills",
     "who we're looking for",
     "who we are looking for",
+    "your qualifications",
+    "you will need",
+    "you'll bring",
+    "what you bring",
 }
 
 PREFERRED_HEADINGS = {
     "preferred qualifications",
     "desired qualifications",
     "nice to have",
+    "nice-to-have",
     "additional qualifications",
+    "preferred skills",
+    "bonus qualifications",
 }
 
 RESPONSIBILITY_HEADINGS = {
@@ -39,12 +49,20 @@ RESPONSIBILITY_HEADINGS = {
     "key responsibilities",
     "job responsibilities",
     "role overview",
+    "duties",
+    "your responsibilities",
+    "in this role",
+    "how you will contribute",
 }
 
 
 def normalize_heading(line: str) -> str:
     """Normalize a possible job-description heading."""
-    return re.sub(r"[:\s]+$", "", line.strip().lower())
+    heading = line.strip().lower()
+    heading = re.sub(r"^#{1,6}\s*", "", heading)
+    heading = re.sub(r"[*_`]", "", heading)
+    heading = re.sub(r"[:\s]+$", "", heading)
+    return heading.strip()
 
 
 def classify_heading(line: str) -> RequirementType | None:
@@ -63,13 +81,21 @@ def classify_heading(line: str) -> RequirementType | None:
     return None
 
 
+def clean_bullet(line: str) -> str:
+    """Remove common bullet and numbering prefixes."""
+    return re.sub(
+        r"^\s*(?:[-*•▪◦]|\d+[.)])\s*",
+        "",
+        line,
+    ).strip()
+
+
 def extract_bullet_items(text: str) -> list[str]:
     """Extract bullet-style statements from a section."""
     items = []
 
     for line in text.splitlines():
-        cleaned = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s*", "", line).strip()
-
+        cleaned = clean_bullet(line)
         if cleaned and cleaned != line.strip():
             items.append(cleaned)
 
@@ -97,7 +123,19 @@ def extract_requirements(
             current_section = heading_type
             continue
 
-        cleaned = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s*", "", line).strip()
+        # Stop collecting when a new, unrecognized heading appears.
+        # This avoids assigning unrelated sections to the previous category.
+        if line.strip() and (
+            line.strip().startswith("#")
+            or (
+                len(line.strip()) < 80
+                and line.strip().endswith(":")
+            )
+        ):
+            current_section = None
+            continue
+
+        cleaned = clean_bullet(line)
 
         if cleaned and current_section is not None:
             sections[current_section].append(cleaned)
@@ -107,13 +145,16 @@ def extract_requirements(
         requirement_type: RequirementType,
         prefix: str,
     ) -> list[JobRequirement]:
+        # Preserve order while removing duplicate statements.
+        unique_items = list(dict.fromkeys(items))
+
         return [
             JobRequirement(
                 id=f"{prefix}-{index}",
                 description=item,
                 requirement_type=requirement_type,
             )
-            for index, item in enumerate(items, start=1)
+            for index, item in enumerate(unique_items, start=1)
         ]
 
     required = build_items(
