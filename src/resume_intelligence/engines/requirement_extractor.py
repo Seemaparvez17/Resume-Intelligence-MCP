@@ -36,6 +36,10 @@ REQUIRED_HEADINGS = {
     "who you are",
     "the ideal candidate",
     "what we expect",
+    "required skills",
+    "required experience",
+    "minimum requirements",
+    "basic requirements",
 }
 
 PREFERRED_HEADINGS = {
@@ -46,6 +50,9 @@ PREFERRED_HEADINGS = {
     "additional qualifications",
     "preferred skills",
     "bonus qualifications",
+    "special attributes",
+    "additional skills",
+    "preferred experience",
 }
 
 RESPONSIBILITY_HEADINGS = {
@@ -63,6 +70,9 @@ RESPONSIBILITY_HEADINGS = {
     "what you will work on",
     "what you will be doing",
     "day to day",
+    "position responsibilities",
+    "key duties",
+    "what you will be responsible for",
 }
 
 
