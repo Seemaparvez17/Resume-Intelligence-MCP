@@ -18,7 +18,12 @@ SECTION_ALIASES = {
     "summary": {"summary", "professional summary", "profile", "about me"},
     "skills": {"skills", "technical skills", "core competencies", "technologies"},
     "projects": {"projects", "research projects", "selected projects"},
-    "publications": {"publications", "research publications", "selected publications"},
+    "publications": {
+        "publications",
+        "research publications",
+        "selected publications",
+        "publications and scholarly work",
+    },
     "work_experience": {
         "experience",
         "work experience",
@@ -28,6 +33,18 @@ SECTION_ALIASES = {
         "teaching experience",
     },
     "education": {"education", "academic background", "academic qualifications"},
+    "certifications": {
+        "certifications",
+        "certifications and achievements",
+        "certifications & achievements",
+        "licenses and certifications",
+    },
+    "leadership": {
+        "leadership",
+        "academic service",
+        "leadership, academic service and outreach",
+        "leadership and service",
+    },
 }
 
 
@@ -168,6 +185,8 @@ def parse_resume_text(text: str) -> ResumeProfile:
         "publications",
         "work_experience",
         "education",
+        "certifications",
+        "leadership",
         "additional",
     ):
         for line in sections.get(section, []):
