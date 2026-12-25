@@ -40,9 +40,7 @@ def test_analyze_resume_returns_audit_report():
 
     assert result["job_title"] == "AI Engineer Intern"
     assert len(result["matches"]) == 2
-
-    # Candidate-name extraction is not implemented yet.
-    assert result["candidate_name"] is None
+    assert result["candidate_name"] == "Jane Doe"
 
 
 def test_compare_resume_versions_returns_comparisons():
