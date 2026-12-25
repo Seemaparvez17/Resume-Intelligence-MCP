@@ -1,5 +1,5 @@
 
-"""Extract and organize evidence from PDF resumes."""
+"""Extract and organize evidence from PDF resumes and resume text."""
 
 import re
 from pathlib import Path
@@ -38,6 +38,41 @@ def normalize_heading(line: str) -> str | None:
     for section, aliases in SECTION_ALIASES.items():
         if cleaned in aliases:
             return section
+
+    return None
+
+
+def extract_candidate_name(text: str) -> str | None:
+    """Extract a likely candidate name from the first lines of a resume."""
+    ignored_headings = {
+        "resume",
+        "curriculum vitae",
+        "cv",
+        "professional resume",
+    }
+
+    for raw_line in text.splitlines()[:10]:
+        line = raw_line.strip()
+
+        if not line or normalize_heading(line):
+            continue
+
+        if line.lower().rstrip(":") in ignored_headings:
+            continue
+
+        if "@" in line or re.search(r"\d", line):
+            continue
+
+        if re.search(r"https?://|www\.|linkedin|github", line, re.IGNORECASE):
+            continue
+
+        words = line.split()
+
+        if 2 <= len(words) <= 5 and all(
+            re.fullmatch(r"[A-Za-z][A-Za-z'.-]*", word)
+            for word in words
+        ):
+            return line
 
     return None
 
@@ -96,6 +131,8 @@ def parse_resume_text(text: str) -> ResumeProfile:
     sections = split_sections(text)
     profile = ResumeProfile()
 
+    profile.name = extract_candidate_name(text)
+
     summary_lines = sections.get("summary", [])
     if summary_lines:
         profile.summary = " ".join(summary_lines)
@@ -135,7 +172,10 @@ def parse_resume_text(text: str) -> ResumeProfile:
     ):
         for line in sections.get(section, []):
             profile.additional_evidence.append(
-                ResumeEvidence(text=line, source_section=section)
+                ResumeEvidence(
+                    text=line,
+                    source_section=section,
+                )
             )
 
     return profile
