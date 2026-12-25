@@ -201,7 +201,13 @@ def extract_requirements(
         cleaned = clean_bullet(line)
 
         if cleaned and current_section is not None:
-            sections[current_section].append(cleaned)
+            is_bullet = cleaned != line.strip()
+            if not is_bullet and sections[current_section]:
+                sections[current_section][-1] = (
+                    f"{sections[current_section][-1]} {cleaned}"
+                )
+            else:
+                sections[current_section].append(cleaned)
 
     def build_items(
         items: list[str],
