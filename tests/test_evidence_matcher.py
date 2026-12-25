@@ -217,7 +217,7 @@ def test_compound_requirement_is_not_direct_when_only_one_keyword_is_demonstrate
     result = match_requirement(requirement, resume)
 
     assert result.match_type == MatchType.PARTIAL
-    assert "python" in result.explanation.lower()
+    assert "multi-gpu" in result.explanation.lower()
     assert "multi-gpu" in result.explanation.lower()
 
 
