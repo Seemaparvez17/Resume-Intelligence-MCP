@@ -24,6 +24,7 @@ def test_classifies_hpe_job_description_headings():
         == RequirementType.REQUIRED
     )
     assert classify_heading("KNOWLEDGE & SKILLS") == RequirementType.REQUIRED
+    assert classify_heading("ROLE OVERVIEW") == RequirementType.RESPONSIBILITY
 
 
 def test_extracts_hpe_requirements_and_responsibilities():
@@ -55,7 +56,7 @@ KNOWLEDGE & SKILLS
     assert job.title == "AI Enablement Intern"
     assert job.company == "HPE Labs"
 
-    assert len(job.responsibilities) == 2
+    assert len(job.responsibilities) == 3
     assert len(job.requirements) == 5
 
     extracted_text = [
