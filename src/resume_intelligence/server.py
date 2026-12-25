@@ -7,6 +7,18 @@ from resume_intelligence.engines.audit_engine import generate_audit_report
 from resume_intelligence.engines.requirement_extractor import extract_requirements
 from resume_intelligence.engines.resume_parser import parse_resume_text
 from resume_intelligence.models.resume import ResumeProfile
+from fastmcp.server.auth import StaticTokenVerifier
+
+auth_token = os.environ["MCP_AUTH_TOKEN"]
+
+auth = StaticTokenVerifier(
+    tokens={
+        auth_token: {
+            "sub": "claude",
+            "client_id": "claude-custom-connector",
+        }
+    }
+)
 
 mcp = FastMCP(
     name="Resume Intelligence MCP",
