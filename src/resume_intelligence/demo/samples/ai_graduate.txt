@@ -1,0 +1,23 @@
+Tomas Okafor
+tomas.okafor@example.com | Madison, WI
+
+SKILLS
+Python, PyTorch, LangChain, SQL
+
+EXPERIENCE
+Graduate Research Assistant, Lakeside State University | Aug 2024 - Present
+- Worked on a study of how annotators disagree when labelling support tickets
+- Trained PyTorch text classifiers on 6,000 labelled support tickets
+
+Software Engineering Intern, Contoso Clinics | May 2023 - Aug 2023
+- Added a FastAPI endpoint that returns open appointment slots
+- Wrote pytest checks for the booking service
+
+PROJECTS
+Campus Policy Helper
+- Built a question answering tool over campus policies using large language models and vector search
+- Compared answers against 80 hand-written reference answers to find unsupported statements
+
+EDUCATION
+Master of Science in Computer Science, Lakeside State University | 2024 - 2026
+Bachelor of Science in Computer Science, Lakeside State University | 2020 - 2024

@@ -380,6 +380,12 @@ def aliases_for(term: str) -> tuple[str, ...]:
     return _surface_forms(canonical) if canonical else (term,)
 
 
+def written_as(term: str, text: str) -> str:
+    """Name a skill the way a text writes it."""
+    found = [match.group(0) for phrase in aliases_for(term) if (match := mentions(text, phrase))]
+    return max(found, key=len, default=term)
+
+
 def related_for(term: str) -> tuple[str, ...]:
     """Return phrases that suggest, but do not name, the skill."""
     return RELATED.get(canonical_name(term) or term.lower(), ())

@@ -25,7 +25,8 @@ The goal is to distinguish missing evidence from terminology mismatches while ke
 - **Real-world job descriptions:** Handles many heading styles, missing bullets, nested lists, and descriptions pasted as one paragraph. Skips benefits and company boilerplate.
 - **Evidence-aware matching:** Checks each named skill, degree, and number of years separately. Understands "A, B, or C" as alternatives and "A and B" as both required.
 - **Evidence traceability:** Every match cites verbatim resume text and the position, project, or publication it came from.
-- **Original vs. tailored comparison:** Lists evidence that tailoring added or removed for each requirement.
+- **Truthful improvement suggestions:** Points out skills that are listed but not shown in use, work that is not described in the job's words, and weak wording. Never supplies skills, results, or figures.
+- **Original vs. tailored comparison:** Says whether tailoring made the evidence stronger or weaker, gives no credit for added keywords, and lists new claims to confirm.
 - **Honest results:** Missing evidence is never reported as proof that a skill is missing.
 
 ### How requirements are classified
@@ -34,7 +35,7 @@ The goal is to distinguish missing evidence from terminology mismatches while ke
 | --- | --- |
 | `direct` | Every part of the requirement is shown in work, a project, or a publication (or listed as a degree or certification, when that is what was asked). |
 | `semantic` | Related evidence suggests the qualification without naming it, such as PostgreSQL for "relational databases". |
-| `partial` | Only some parts are shown, or a skill is listed but never demonstrated. `missing_terms` names what is not shown. |
+| `partial` | Only some parts are shown, or a skill is listed but never demonstrated. A bare list of skills under a job or project counts as listed. `missing_terms` names what is not shown. |
 | `no_evidence` | Nothing in the resume supports it. Ask the candidate before treating it as a gap. |
 
 `confidence` is a fixed heuristic, not a probability: at most 0.85 for direct, 0.50 for semantic, and up to 0.45 for partial matches.
@@ -118,6 +119,23 @@ Check the installation by analyzing a sample resume through a real MCP connectio
 python examples/analyze_pdf.py tests/fixtures/resumes/classic_two_page.pdf tests/fixtures/jobs/ml_platform_engineer.txt "Senior ML Engineer"
 ```
 
+## Founder Demo
+
+A local web page shows the analysis on invented resumes. Choose a resume and a job, see the supporting text highlighted for each requirement, review improvements, and compare resume versions.
+
+Check that the samples give the expected results, then start the page:
+
+```bash
+resume-intelligence-demo --check
+resume-intelligence-demo
+```
+
+Open <http://127.0.0.1:8765>. Use `--port` to choose another port.
+
+The page calls the MCP tools described below. It is only reachable from this computer, stores nothing, and logs no resume or job text. It has no login, so do not put it behind a public address.
+
+[docs/founder-demo.md](docs/founder-demo.md) has a step-by-step walkthrough with expected results, likely questions, and known limitations. This is an independent project, and it is not integrated with any job platform.
+
 ## Run the MCP Server
 
 ### With a desktop MCP client (stdio)
@@ -176,7 +194,9 @@ PDFs are limited to 10 MB and 50 pages, resume text to 200,000 characters, and j
 | --- | --- |
 | `summary` | A one-sentence overview and counts for required, preferred, and responsibility items. |
 | `matches` | One result per requirement: `match_type`, `explanation`, `confidence`, `matched_terms`, `missing_terms`, and `evidence_traces`. |
-| `comparisons` | For `compare_resume_versions`: both matches, `newly_surfaced_evidence`, and `omitted_evidence`. |
+| `improvements` | Suggestions for the analyzed (original) resume: `kind`, `subject`, `suggestion`, the `current_text` concerned, and the `requirements` supported. |
+| `comparisons` | For `compare_resume_versions`: both matches, `newly_surfaced_evidence`, `omitted_evidence`, `reworded_evidence`, and the `change` with its `change_explanation`. |
+| `comparison_summary` | For `compare_resume_versions`: the `verdict`, an `explanation`, counts, and `claims_to_confirm`. |
 | `missing_evidence` | Requirements without evidence. `genuinely_missing` repeats this list for older clients. |
 | `overlooked_evidence` | Requirements with partial evidence. |
 | `recommendations` | Suggested next steps. |
@@ -239,6 +259,18 @@ For "Experience with Kafka and Spark" against the sample resume:
 
 (Shortened: the report also cites the skills list.)
 
+Comparing the sample resume "Avery Lindqvist" with the version that only adds keywords:
+
+```json
+{
+  "verdict": "no_material_change",
+  "explanation": "The tailored version does not give materially stronger evidence for this job. 2 requirements gained a listed keyword with nothing showing its use.",
+  "counts": {"improved": 0, "unconfirmed": 0, "listed_only": 2, "unchanged": 10, "regressed": 0}
+}
+```
+
+(Shortened: the summary also lists `claims_to_confirm`.)
+
 ## Run Tests
 
 Run the complete test suite:
@@ -286,7 +318,8 @@ This is an MVP, not a hiring decision system.
 - Requirements described entirely in different words may be reported without evidence.
 - Years of experience count whole positions that mention the skill, which can overstate how long it was used.
 - Confidence scores are heuristic and are not calibrated probabilities.
-- Original and tailored resumes are compared by exact statement, so a reworded bullet appears as both added and omitted.
+- Reworded statements are paired by shared words. A bullet rewritten in entirely different words appears as both added and omitted.
+- New claims in a tailored resume are flagged, but whether they are true is for the candidate to confirm.
 - The HTTP server has no authentication or rate limiting. Do not expose it publicly with real resumes.
 - PyMuPDF is licensed under the AGPL (or commercially). Review its terms before distributing or hosting this project commercially.
 
@@ -310,6 +343,8 @@ Absence of evidence in a supplied resume does not prove that a candidate lacks a
 - [x] CLI launch entry point
 - [x] Layout-aware PDF parsing
 - [x] Degree and years-of-experience checks
+- [x] Improvement suggestions and comparison verdicts
+- [x] Local demonstration page
 
 ### Future Enhancements
 
@@ -328,15 +363,24 @@ Resume-Intelligence-MCP/
 |   +-- workflows/
 |       +-- ci.yml
 |
++-- docs/
+|   +-- founder-demo.md
+|
 +-- examples/
 |   +-- analyze_pdf.py
 |
 +-- src/
 |   +-- resume_intelligence/
+|       +-- demo/
+|       |   +-- app.py
+|       |   +-- samples/
+|       |   +-- static/
+|       |
 |       +-- engines/
 |       |   +-- audit_engine.py
 |       |   +-- dates.py
 |       |   +-- evidence_matcher.py
+|       |   +-- improvement_engine.py
 |       |   +-- pdf_text.py
 |       |   +-- qualifications.py
 |       |   +-- requirement_extractor.py

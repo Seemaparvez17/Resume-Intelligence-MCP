@@ -1,0 +1,26 @@
+Applied AI Engineer
+Wingtip Learning | Chicago, IL
+
+About us
+Wingtip Learning makes study tools for adult learners.
+
+Responsibilities
+- Build features that answer learner questions from course material
+- Measure answer quality and fix unsupported answers
+
+Requirements
+- Master's degree in Computer Science or a related field, completed or in progress
+- Strong Python skills
+- Experience building applications with large language models
+- Experience with retrieval-augmented generation
+- Experience with PyTorch or TensorFlow
+- Experience with REST APIs
+- Experience with AWS, GCP, or Azure
+
+Preferred Qualifications
+- Experience with LangChain
+- Experience with automated testing
+- Experience with Docker
+
+Benefits
+- Free courses

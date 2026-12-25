@@ -3,10 +3,12 @@
 from datetime import date
 
 from resume_intelligence.engines.evidence_matcher import match_requirements
-from resume_intelligence.engines.resume_comparator import compare_resumes
+from resume_intelligence.engines.improvement_engine import suggest_improvements
+from resume_intelligence.engines.resume_comparator import compare_resumes, summarize_comparison
 from resume_intelligence.models.evidence import (
     AuditReport,
     AuditSummary,
+    EvidenceChange,
     EvidenceMatch,
     MatchCounts,
     MatchType,
@@ -79,6 +81,7 @@ def generate_audit_report(
     report_warnings = [*(warnings or []), *_profile_warnings(resume)]
 
     comparisons = []
+    comparison_summary = None
     if tailored_resume is not None:
         comparisons = compare_resumes(
             original=resume,
@@ -86,6 +89,7 @@ def generate_audit_report(
             requirements=requirements,
             today=today,
         )
+        comparison_summary = summarize_comparison(resume, tailored_resume, comparisons)
         report_warnings.extend(_profile_warnings(tailored_resume, "tailored resume"))
 
     overlooked_evidence = []
@@ -118,7 +122,10 @@ def generate_audit_report(
                 f"The tailored resume adds evidence for '{comparison.requirement}' that is not "
                 "in the original. Confirm that it is accurate."
             )
-        if comparison.omitted_evidence:
+        reworded = {pair.original for pair in comparison.reworded_evidence}
+        if comparison.change == EvidenceChange.REGRESSED or (
+            set(comparison.omitted_evidence) - reworded
+        ):
             recommendations.append(
                 f"Review evidence omitted during tailoring for "
                 f"'{comparison.requirement}'. Ensure relevant qualifications "
@@ -132,6 +139,8 @@ def generate_audit_report(
         summary=_summarize(matches),
         matches=matches,
         comparisons=comparisons,
+        comparison_summary=comparison_summary,
+        improvements=suggest_improvements(resume, matches),
         missing_evidence=missing_evidence,
         genuinely_missing=missing_evidence,
         overlooked_evidence=overlooked_evidence,

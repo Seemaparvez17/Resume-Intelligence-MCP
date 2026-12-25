@@ -112,7 +112,7 @@ def _parse_text(resume_text: str, label: str = "resume text") -> ResumeProfile:
     return parse_resume_text(_check_text(resume_text, label, MAX_RESUME_CHARS))
 
 
-def _decode_pdf(encoded: str) -> bytes:
+def decode_pdf(encoded: str) -> bytes:
     """Decode an upload, accepting the forms that clients commonly send."""
     if not encoded.strip():
         raise InvalidInputError("The uploaded PDF is empty.")
@@ -217,7 +217,7 @@ def analyze_resume_pdf(
     The decoded PDF is limited to 10 MB. Scanned PDFs requiring OCR are not
     supported. The client should send the PDF bytes as standard base64.
     """
-    resume = _parse_pdf(_decode_pdf(resume_pdf_base64))
+    resume = _parse_pdf(decode_pdf(resume_pdf_base64))
     return _report("analyze_resume_pdf", resume, job_description, job_title, company)
 
 
