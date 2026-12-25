@@ -30,6 +30,12 @@ REQUIRED_HEADINGS = {
     "you will need",
     "you'll bring",
     "what you bring",
+    "about you",
+    "about the candidate",
+    "your background",
+    "who you are",
+    "the ideal candidate",
+    "what we expect",
 }
 
 PREFERRED_HEADINGS = {
@@ -53,6 +59,10 @@ RESPONSIBILITY_HEADINGS = {
     "your responsibilities",
     "in this role",
     "how you will contribute",
+    "your impact",
+    "what you will work on",
+    "what you will be doing",
+    "day to day",
 }
 
 
