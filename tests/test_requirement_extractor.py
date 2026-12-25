@@ -109,3 +109,71 @@ def test_handles_empty_job_description():
     assert job.requirements == []
     assert job.preferred_qualifications == []
     assert job.responsibilities == []
+
+
+def test_classifies_markdown_headings():
+    assert (
+        classify_heading("## Required Qualifications")
+        == RequirementType.REQUIRED
+    )
+    assert (
+        classify_heading("### Preferred Qualifications:")
+        == RequirementType.PREFERRED
+    )
+    assert (
+        classify_heading("## Responsibilities")
+        == RequirementType.RESPONSIBILITY
+    )
+
+
+def test_classifies_additional_heading_variants():
+    assert (
+        classify_heading("WHAT WE'RE LOOKING FOR")
+        == RequirementType.REQUIRED
+    )
+    assert (
+        classify_heading("Qualifications and Skills")
+        == RequirementType.REQUIRED
+    )
+    assert (
+        classify_heading("Nice to Have")
+        == RequirementType.PREFERRED
+    )
+
+
+def test_stops_collecting_at_unrecognized_section_heading():
+    description = """
+Requirements:
+    Experience with Python.
+
+Benefits:
+    Health insurance.
+    Flexible working hours.
+"""
+
+    job = extract_requirements(
+        description=description,
+        title="AI Intern",
+    )
+
+    assert len(job.requirements) == 1
+    assert job.requirements[0].description == "Experience with Python."
+    assert job.preferred_qualifications == []
+    assert job.responsibilities == []
+
+
+def test_removes_duplicate_requirements():
+    description = """
+Requirements:
+- Experience with Python.
+- Experience with Python.
+- Experience with machine learning.
+"""
+
+    job = extract_requirements(
+        description=description,
+        title="AI Intern",
+    )
+
+    assert len(job.requirements) == 2
+
