@@ -10,6 +10,28 @@ from resume_intelligence.engines.resume_parser import parse_resume_text
 from resume_intelligence.models.resume import ResumeProfile
 
 
+def _extract_job_requirements(job_description: str, job_title: str, company: str | None):
+    """Extract requirements or fail clearly instead of returning an empty audit."""
+    requirements = _extract_job_requirements(
+        job_description=job_description,
+        job_title=job_title,
+        company=company,
+    )
+    requirements = (
+        job.requirements
+        + job.preferred_qualifications
+        + job.responsibilities
+    )
+    if not requirements:
+        raise ValueError(
+            "No job requirements or responsibilities could be extracted from "
+            "the supplied description. Check that the full job description was "
+            "provided, or add recognizable sections such as Requirements, "
+            "Preferred Qualifications, or Responsibilities."
+        )
+    return requirements
+
+
 mcp = FastMCP(
     name="Resume Intelligence MCP",
     instructions=(
@@ -35,20 +57,16 @@ def analyze_resume(
     """
     resume = parse_resume_text(resume_text)
 
-    job = extract_requirements(
-        description=job_description,
-        title=job_title,
+    requirements = _extract_job_requirements(
+        job_description=job_description,
+        job_title=job_title,
         company=company,
     )
 
     report = generate_audit_report(
         resume=resume,
         job_title=job_title,
-        requirements=(
-            job.requirements
-            + job.preferred_qualifications
-            + job.responsibilities
-        ),
+        requirements=requirements,
     )
 
     return report.model_dump(mode="json")
@@ -70,20 +88,16 @@ def compare_resume_versions(
     original = parse_resume_text(original_resume_text)
     tailored = parse_resume_text(tailored_resume_text)
 
-    job = extract_requirements(
-        description=job_description,
-        title=job_title,
+    requirements = _extract_job_requirements(
+        job_description=job_description,
+        job_title=job_title,
         company=company,
     )
 
     report = generate_audit_report(
         resume=original,
         job_title=job_title,
-        requirements=(
-            job.requirements
-            + job.preferred_qualifications
-            + job.responsibilities
-        ),
+        requirements=requirements,
         tailored_resume=tailored,
     )
 
@@ -100,20 +114,16 @@ def analyze_structured_resume(
     """Analyze an already structured resume without parsing resume text."""
     resume = ResumeProfile.model_validate(resume_data)
 
-    job = extract_requirements(
-        description=job_description,
-        title=job_title,
+    requirements = _extract_job_requirements(
+        job_description=job_description,
+        job_title=job_title,
         company=company,
     )
 
     report = generate_audit_report(
         resume=resume,
         job_title=job_title,
-        requirements=(
-            job.requirements
-            + job.preferred_qualifications
-            + job.responsibilities
-        ),
+        requirements=requirements,
     )
 
     return report.model_dump(mode="json")
