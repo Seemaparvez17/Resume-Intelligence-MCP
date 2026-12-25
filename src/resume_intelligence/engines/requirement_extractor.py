@@ -152,6 +152,19 @@ def extract_bullet_items(text: str) -> list[str]:
     return items
 
 
+def extract_keywords(text: str) -> list[str]:
+    """Extract specific technical terms that can be matched independently."""
+    normalized = text.lower()
+    return [
+        phrase
+        for phrase in KEYWORD_PHRASES
+        if re.search(
+            rf"(?<![a-z0-9]){re.escape(phrase)}(?![a-z0-9])",
+            normalized,
+        )
+    ]
+
+
 def extract_requirements(
     description: str,
     title: str,
@@ -203,6 +216,7 @@ def extract_requirements(
                 id=f"{prefix}-{index}",
                 description=item,
                 requirement_type=requirement_type,
+                keywords=extract_keywords(item),
             )
             for index, item in enumerate(unique_items, start=1)
         ]
