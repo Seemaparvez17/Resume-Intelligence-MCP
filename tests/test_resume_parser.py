@@ -95,3 +95,45 @@ def test_preserves_unclassified_evidence():
         and "AWS Cloud Practitioner" in item.text
         for item in resume.additional_evidence
     )
+
+
+
+def test_recognizes_hpe_resume_section_headings():
+    assert normalize_heading("PUBLICATIONS AND SCHOLARLY WORK") == "publications"
+    assert normalize_heading("CERTIFICATIONS & ACHIEVEMENTS") == "certifications"
+    assert (
+        normalize_heading("LEADERSHIP, ACADEMIC SERVICE AND OUTREACH")
+        == "leadership"
+    )
+
+
+def test_preserves_hpe_resume_sections_with_correct_evidence_sources():
+    text = """
+    PUBLICATIONS AND SCHOLARLY WORK
+    G-code Based Defect Detection in 3D Printing, ICSC 2026
+
+    CERTIFICATIONS & ACHIEVEMENTS
+    Fine-Tuning Large Language Models - DeepLearning.AI
+
+    LEADERSHIP, ACADEMIC SERVICE AND OUTREACH
+    Student Senator, Graduate Student Council
+    """
+
+    resume = parse_resume_text(text)
+    sources = {
+        (item.text, item.source_section)
+        for item in resume.additional_evidence
+    }
+
+    assert (
+        "G-code Based Defect Detection in 3D Printing, ICSC 2026",
+        "publications",
+    ) in sources
+    assert (
+        "Fine-Tuning Large Language Models - DeepLearning.AI",
+        "certifications",
+    ) in sources
+    assert (
+        "Student Senator, Graduate Student Council",
+        "leadership",
+    ) in sources
