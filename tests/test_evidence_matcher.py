@@ -177,3 +177,15 @@ def test_no_evidence_has_no_traces():
 
     assert result.match_type == MatchType.NO_EVIDENCE
     assert result.evidence_traces == []
+
+
+def test_skill_list_only_is_partial_not_direct_evidence():
+    resume = ResumeProfile(skills=[Skill(name="PyTorch")])
+    result = match_requirement(
+        make_requirement("Strong PyTorch skills", ["PyTorch"]),
+        resume,
+    )
+
+    assert result.match_type == MatchType.PARTIAL
+    assert result.source_sections == ["skills"]
+    assert "skills section" in result.explanation

@@ -36,6 +36,10 @@ REQUIRED_HEADINGS = {
     "who you are",
     "the ideal candidate",
     "what we expect",
+    "required skills",
+    "required experience",
+    "minimum requirements",
+    "basic requirements",
 }
 
 PREFERRED_HEADINGS = {
@@ -46,7 +50,40 @@ PREFERRED_HEADINGS = {
     "additional qualifications",
     "preferred skills",
     "bonus qualifications",
+    "special attributes",
+    "additional skills",
+    "preferred experience",
 }
+
+KEYWORD_PHRASES = (
+    "reinforcement learning",
+    "multi-gpu",
+    "deep learning",
+    "pytorch",
+    "tensorflow",
+    "python",
+    "android",
+    "llm agents",
+    "multi-agent systems",
+    "multi-agent",
+    "ai security",
+    "anomaly detection",
+    "controlled experiments",
+    "experiment design",
+    "language models",
+    "fine-tuning",
+    "policy optimization",
+    "reward design",
+    "usenix security",
+    "ieee security and privacy",
+    "neurips",
+    "icml",
+    "iclr",
+    "acl",
+    "emnlp",
+    "ccs",
+)
+
 
 RESPONSIBILITY_HEADINGS = {
     "responsibilities",
@@ -63,6 +100,9 @@ RESPONSIBILITY_HEADINGS = {
     "what you will work on",
     "what you will be doing",
     "day to day",
+    "position responsibilities",
+    "key duties",
+    "what you will be responsible for",
 }
 
 
@@ -112,6 +152,19 @@ def extract_bullet_items(text: str) -> list[str]:
     return items
 
 
+def extract_keywords(text: str) -> list[str]:
+    """Extract specific technical terms that can be matched independently."""
+    normalized = text.lower()
+    return [
+        phrase
+        for phrase in KEYWORD_PHRASES
+        if re.search(
+            rf"(?<![a-z0-9]){re.escape(phrase)}(?![a-z0-9])",
+            normalized,
+        )
+    ]
+
+
 def extract_requirements(
     description: str,
     title: str,
@@ -148,7 +201,13 @@ def extract_requirements(
         cleaned = clean_bullet(line)
 
         if cleaned and current_section is not None:
-            sections[current_section].append(cleaned)
+            is_bullet = cleaned != line.strip()
+            if not is_bullet and sections[current_section]:
+                sections[current_section][-1] = (
+                    f"{sections[current_section][-1]} {cleaned}"
+                )
+            else:
+                sections[current_section].append(cleaned)
 
     def build_items(
         items: list[str],
@@ -163,6 +222,7 @@ def extract_requirements(
                 id=f"{prefix}-{index}",
                 description=item,
                 requirement_type=requirement_type,
+                keywords=extract_keywords(item),
             )
             for index, item in enumerate(unique_items, start=1)
         ]
