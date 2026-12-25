@@ -117,5 +117,10 @@ def analyze_structured_resume(
     return report.model_dump(mode="json")
 
 
-if __name__ == "__main__":
+def run() -> None:
+    """Launch the Resume Intelligence MCP server."""
     mcp.run()
+
+
+if __name__ == "__main__":
+    run()
