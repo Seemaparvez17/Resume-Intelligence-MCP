@@ -125,7 +125,7 @@ def test_analyze_resume_pdf_accepts_base64_pdf():
     page = document.new_page()
     page.insert_text(
         (72, 72),
-        "Jane Doe\\nSummary:\\nAI security researcher\\nSkills:\\nPython",
+        "Jane Doe\nSummary:\nAI security researcher\nSkills:\nPython",
     )
     pdf_bytes = document.tobytes()
     document.close()
