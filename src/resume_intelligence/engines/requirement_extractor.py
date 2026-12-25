@@ -1,4 +1,3 @@
-
 """Extract structured requirements from job descriptions."""
 
 import re
@@ -8,7 +7,6 @@ from resume_intelligence.models.job import (
     JobRequirement,
     RequirementType,
 )
-
 
 REQUIRED_HEADINGS = {
     "requirements",
