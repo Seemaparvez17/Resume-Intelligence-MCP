@@ -3,29 +3,31 @@
 
 An evidence-aware Model Context Protocol (MCP) server that evaluates resumes against job descriptions, compares original and AI-tailored resumes, and identifies overlooked qualifications.
 
-Unlike simple keyword matchers, Resume Intelligence MCP looks for supporting evidence across candidate experience, projects, skills, publications, and education.
+Rather than relying exclusively on keyword matching, Resume Intelligence MCP examines evidence across candidate skills, projects, work experience, publications, and education.
 
-## Why this project?
+## Why This Project?
 
 Traditional resume matching tools can overlook relevant qualifications when candidates describe their experience using different terminology.
 
 For example:
-  A job requests Agentic AI experience.
-  A resume describes a multi-agent security system.
-  A keyword-only matcher may report a missing qualification.
-  Resume Intelligence MCP can identify the related evidence.
 
-The goal is to distinguish genuine evidence gaps from terminology mismatches while keeping recommendations grounded in the supplied resume.
+- A job requests Agentic AI experience.
+- A resume describes a multi-agent security system.
+- A keyword-only matcher may report a missing qualification.
+- Resume Intelligence MCP can identify potentially related evidence.
+
+The goal is to distinguish missing evidence from terminology mismatches while keeping recommendations grounded in the supplied resume.
 
 ## Features
 
-  **Evidence-aware job matching:** Compare candidate evidence against job requirements.
-  **Resume parsing:** Extract structured information from resume text and selectable-text PDFs.
-  **Job requirement extraction:** Identify required qualifications, preferred qualifications, and responsibilities.
-  **Original vs. tailored comparison:** Identify newly surfaced and omitted resume evidence.
-  **Overlooked qualification detection:** Identify partial and conceptually related evidence.
-  **Explainable results:** Return evidence, match classifications, confidence scores, and recommendations.
-  **MCP integration:** Expose analysis capabilities as tools through FastMCP.
+- **Evidence-aware job matching:** Compare candidate evidence against individual job requirements.
+- **Resume parsing:** Extract structured information from resume text and selectable-text PDFs.
+- **Job requirement extraction:** Identify required qualifications, preferred qualifications, and responsibilities.
+- **Original vs. tailored comparison:** Identify newly surfaced and omitted evidence for individual requirements.
+- **Overlooked qualification detection:** Identify partial and conceptually related evidence.
+- **Evidence traceability:** Return supporting text, source sections, match classifications, and explanations.
+- **Explainable results:** Provide heuristic confidence scores and actionable recommendations.
+- **MCP integration:** Expose analysis capabilities through FastMCP tools.
 
 ## Architecture
 
@@ -36,9 +38,7 @@ MCP Client
 FastMCP Server
     |
     +-- analyze_resume
-    |
     +-- compare_resume_versions
-    |
     +-- analyze_structured_resume
     |
     v
@@ -56,14 +56,14 @@ Structured Audit Report
 
 ## Technology Stack
 
-  Python 3.11+
-  FastMCP
-  Pydantic
-  PyMuPDF
-  pytest
-  pytest-cov
-  Ruff
-  GitHub Actions
+- Python 3.11+
+- FastMCP
+- Pydantic
+- PyMuPDF
+- pytest
+- pytest-cov
+- Ruff
+- GitHub Actions
 
 ## Installation
 
@@ -117,52 +117,58 @@ The server uses FastMCP's default transport configuration. For local MCP clients
 
 ## Available MCP Tools
 
-### 1. analyze_resume
+### 1. `analyze_resume`
 
 Analyze a resume against a job description.
 
 Inputs:
-`resume_text`: Candidate resume text.
+
+  `resume_text`: Candidate resume text.
   `job_description`: Full job description.
   `job_title`: Job title.
   `company`: Optional company name.
 
 Returns:
-Candidate name, when detected.
-  Job title.
+
+  Candidate name, when detected.
   Requirement-level evidence matches.
+  Evidence traces and source sections.
+  Match classifications and explanations.
   Overlooked evidence.
   Requirements without supporting resume evidence.
   Recommendations.
 
-### 2. compare_resume_versions
+### 2. `compare_resume_versions`
 
 Compare an original resume with an AI-tailored version.
 
 Inputs:
-`original_resume_text`
-`tailored_resume_text`
-`job_description`
-`job_title`
-`company` (optional)
+
+  `original_resume_text`
+  `tailored_resume_text`
+  `job_description`
+  `job_title`
+  `company` (optional)
 
 Returns:
-Original resume matches.
-Tailored resume matches.
-Newly surfaced evidence.
-Omitted evidence.
-Requirement-level comparisons.
-Audit recommendations.
 
-### 3. analyze_structured_resume
+  Original resume matches.
+  Tailored resume matches.
+  Requirement-specific newly surfaced evidence.
+  Requirement-specific omitted evidence.
+  Requirement-level comparisons.
+  Audit recommendations.
+
+### 3. `analyze_structured_resume`
 
 Analyze an already structured candidate profile.
 
 Inputs:
-`resume_data`: Structured resume data.
-`job_description`
-`job_title`
-`company` (optional)
+
+- `resume_data`: Structured resume data.
+- `job_description`
+- `job_title`
+- `company` (optional)
 
 This tool is useful when another application has already parsed the candidate's resume.
 
@@ -199,7 +205,7 @@ Preferred Qualifications:
 
 ## Run Tests
 
-Run the test suite:
+Run the complete test suite:
 
 ```bash
 pytest
@@ -217,39 +223,48 @@ Run lint checks:
 ruff check .
 ```
 
+The repository also includes GitHub Actions CI for automated testing and lint checks.
+
 ## Current Limitations
 
 This is an early MVP. Current limitations include:
 
-Resume parsing uses selectable PDF text and does not yet support OCR.
-Resume section recognition depends on known headings.
-Candidate-name extraction uses a heuristic.
-Job requirement extraction depends on recognized section headings.
-Evidence matching uses deterministic matching and curated concept aliases rather than a trained semantic model.
-Confidence scores are heuristic and are not calibrated probabilities.
-Newly surfaced and omitted evidence are currently compared at the text-entry level, not through semantic equivalence.
-No direct Tsenta API integration is implemented.
-No hosted deployment or authentication layer is included.
+- Resume parsing uses selectable PDF text and does not yet support OCR.
+- Resume section recognition depends on known headings.
+- Candidate-name extraction uses a heuristic.
+- Job requirement extraction depends on recognized section headings.
+- Evidence matching uses deterministic matching and curated concept aliases rather than a trained semantic model.
+- Confidence scores are heuristic and are not calibrated probabilities.
+- Newly surfaced and omitted evidence is compared at the text-entry level, not through semantic equivalence.
+- No direct Tsenta API integration is implemented.
+- No hosted deployment or authentication layer is included.
 
 Absence of evidence in a supplied resume does not prove that a candidate lacks a qualification.
 
 ## Roadmap
 
-[x] Structured resume and job models
-[x] Resume text and PDF parsing
-[x] Job requirement extraction
-[x] Evidence-aware matching
-[x] Original and tailored resume comparison
-[x] Evidence-aware audit engine
-[x] FastMCP server and tools
-[x] Automated tests and GitHub Actions CI
-[x] CLI launch entry point
-[ ] MCP protocol integration tests
-[ ] Improved semantic matching
-[ ] More robust resume parsing
-[ ] Original vs. tailored semantic evidence comparison
-[ ] Tsenta integration through an authorized API
-[ ] Hosted deployment
+### Completed
+
+- [x] Structured resume and job models
+- [x] Resume text and PDF parsing
+- [x] Job requirement extraction
+- [x] Evidence-aware matching
+- [x] Original and tailored resume comparison
+- [x] Requirement-specific evidence comparison
+- [x] Structured evidence traceability
+- [x] Evidence-aware audit engine
+- [x] FastMCP server and tools
+- [x] MCP protocol integration tests
+- [x] Automated tests and GitHub Actions CI
+- [x] CLI launch entry point
+
+### Future Enhancements
+
+- [ ] Improved semantic matching using embeddings
+- [ ] More robust resume parsing and OCR
+- [ ] Semantic equivalence for original vs. tailored resume comparison
+- [ ] Tsenta integration through an authorized API
+- [ ] Hosted deployment and authentication
 
 ## Project Structure
 
@@ -280,7 +295,6 @@ Resume-Intelligence-MCP/
 |
 +-- LICENSE
 +-- README.md
-+-- pyproject.toml
 ```
 
 ## License
